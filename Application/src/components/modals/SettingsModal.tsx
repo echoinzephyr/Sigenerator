@@ -382,6 +382,7 @@ export function SettingsModal({ fonts, recentCount, assetCount, onClearRecent, o
 
           {/* ══════════════ 2. 字体与排版 ══════════════ */}
           {section === 'typography' && <>
+            <p className="muted">港铁站名优先使用本机安装的专有字体 MTR Song，缺省时使用 Noto Serif TC 或宋体。拉丁文字优先使用 Myriad Pro，其次为 Helvetica 和 Arial。</p>
             <div className="pref-card">
               <div className="pref-card-head between">
                 <div className="pref-card-head-left">

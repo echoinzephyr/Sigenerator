@@ -18,9 +18,9 @@ function templateForSystem(sys: TransitSystem): StationTemplateId {
 }
 
 export function buildStationDocFromRecord(st: StationPresetRecord, id?: string, template?: StationTemplateId): StationSignDoc {
+  const tpl = template && stationTemplateMeta[template].system === st.system ? template : templateForSystem(st.system)
   const primary = findLine(st.system, st.primaryLineCode)
   const secondary = st.secondaryLineCode ? findLine(st.system, st.secondaryLineCode) : linesBySystem(st.system)[1] ?? primary
-  const tpl = template && stationTemplateMeta[template].system === st.system ? template : templateForSystem(st.system)
   return {
     version: 3,
     designer: 'stasign',
@@ -33,6 +33,10 @@ export function buildStationDocFromRecord(st: StationPresetRecord, id?: string, 
     ruby: st.ruby ?? '',
     stationCodePrefix: st.stationCodePrefix ?? primary.code,
     stationCodeNum: st.stationCodeNum ?? '01',
+    ...(st.threeLetterCode && { threeLetterCode: st.threeLetterCode }),
+    ...(st.stationZh && { stationZh: st.stationZh }),
+    ...(st.stationKo && { stationKo: st.stationKo }),
+    ...(st.prevCodeNum && { prevCodeNum: st.prevCodeNum }),
     ...(st.stationColor && { stationColor: st.stationColor }),
     ...(st.cityZoneMarks && { cityZoneMarks: [...st.cityZoneMarks] }),
     ...(st.secondaryCodePrefix && { secondaryCodePrefix: st.secondaryCodePrefix }),
@@ -50,6 +54,7 @@ export function buildStationDocFromRecord(st: StationPresetRecord, id?: string, 
     secondaryLineCode: secondary.code,
     secondaryColor: secondary.color,
     isTerminus: Boolean(st.isTerminus),
+    ...(tpl === 'sh-platform' && { platformNumber: '1' }),
     mosaic: st.system === 'mtr',
     direction: st.system === 'jr' ? 'both' : 'right',
     prevCn: st.prevCn,
@@ -58,6 +63,7 @@ export function buildStationDocFromRecord(st: StationPresetRecord, id?: string, 
       {
         stationCn: st.nextCn,
         stationEn: st.nextEn,
+        ...(st.nextCodeNum && { stationCodeNum: st.nextCodeNum }),
         lineCode: primary.code,
         lineCn: primary.cn,
         lineEn: primary.en,
@@ -97,7 +103,7 @@ export function StationSignEditor({
   const meta = stationTemplateMeta[doc.template]
   const sysLines = linesBySystem(meta.system)
   const isJR = doc.template === 'jr-east' || doc.template === 'jr-pillar'
-  const showsPlatform = doc.template === 'jr-hanging-band' || doc.template === 'mtr-platform-strip'
+  const showsPlatform = doc.template === 'jr-hanging-band' || doc.template === 'mtr-platform-strip' || doc.template === 'sh-platform'
   const showsTransferSquares = doc.template === 'sh-wall-name' || doc.template === 'sh-psd-strip'
 
   const filteredDb = useMemo(() => {
@@ -243,8 +249,8 @@ export function StationSignEditor({
                 </select>
               </label>}
 
-              {showsPlatform && <label className="studio-field"><span>{meta.system === 'mtr' ? '月台编号' : '番线编号'}</span>
-                <input value={doc.platformNumber ?? (meta.system === 'mtr' ? '1' : '4')} onChange={(e) => onChange((d) => { d.platformNumber = e.target.value })} />
+              {showsPlatform && <label className="studio-field"><span>{meta.system === 'mtr' ? '月台编号' : meta.system === 'shanghai' ? '站台编号' : '番线编号'}</span>
+                <input value={doc.platformNumber ?? (meta.system === 'jr' ? '4' : '1')} onChange={(e) => onChange((d) => { d.platformNumber = e.target.value })} />
               </label>}
 
               {doc.template === 'jr-hanging-band' && <label className="studio-field"><span>振假名 (平假名)</span>
@@ -263,9 +269,23 @@ export function StationSignEditor({
                     <input value={doc.stationCodeNum} onChange={(e) => onChange((d) => { d.stationCodeNum = e.target.value })} />
                   </label>
                 </div>
-                <label className="studio-field"><span>中韩多语副标</span>
-                  <input value={doc.extraTranslation} onChange={(e) => onChange((d) => { d.extraTranslation = e.target.value })} />
+                <label className="studio-field"><span>三字母站码</span>
+                  <input maxLength={3} value={doc.threeLetterCode ?? ''} onChange={(e) => onChange((d) => { d.threeLetterCode = e.target.value.toUpperCase().replace(/[^A-Z]/g, '') })} />
                 </label>
+                <label className="studio-field"><span>简体中文</span>
+                  <input value={doc.stationZh ?? doc.extraTranslation?.split('·')[0]?.trim() ?? ''} onChange={(e) => onChange((d) => { d.stationZh = e.target.value })} />
+                </label>
+                <label className="studio-field"><span>韩文</span>
+                  <input value={doc.stationKo ?? doc.extraTranslation?.split('·')[1]?.trim() ?? ''} onChange={(e) => onChange((d) => { d.stationKo = e.target.value })} />
+                </label>
+                {doc.template === 'jr-east' && <div className="studio-form-grid">
+                  <label className="studio-field"><span>上一站序号</span>
+                    <input value={doc.prevCodeNum ?? ''} onChange={(e) => onChange((d) => { d.prevCodeNum = e.target.value })} />
+                  </label>
+                  <label className="studio-field"><span>下一站序号</span>
+                    <input value={doc.nextBranches[0].stationCodeNum ?? ''} onChange={(e) => onChange((d) => { d.nextBranches[0].stationCodeNum = e.target.value })} />
+                  </label>
+                </div>}
                 {doc.template === 'jr-east' && <>
                   <label className="studio-field"><span>特定都区市内标记（空格分隔）</span>
                     <input value={doc.cityZoneMarks?.join(' ') ?? ''} onChange={(e) => onChange((d) => {

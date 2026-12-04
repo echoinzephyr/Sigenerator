@@ -1,6 +1,7 @@
 import type { Ref } from 'react'
 import { contrastOutline } from '../../renderer/SignSvgRenderer'
 import { resolveArrowGeometry } from '../../standards/arrows'
+import { C } from '../../standards/helpers'
 import { BlockSvg } from '../mainsign/MainSignSvg'
 import { measureBlockWidth } from '../mainsign/layoutEngine'
 import { wallSpecMeta, type MainSignBlock, type TransitSystem, type WallSignDoc } from '../types/studio'
@@ -49,6 +50,8 @@ function renderHorizontalRow(
   subFg: string,
   dividerColor: string,
   system: TransitSystem,
+  shExitInk?: string,
+  align: 'left' | 'center' | 'right' = 'center',
 ) {
   if (!items.length) return null
   const gap = 12
@@ -57,13 +60,14 @@ function renderHorizontalRow(
   const totalNatural = ws.reduce((a, b) => a + b, 0) + gap * Math.max(0, items.length - 1)
   const sc = totalNatural > w && totalNatural > 0 ? w / totalNatural : 1
   const usedW = totalNatural * sc
-  let cx = x + (w - usedW) / 2
+  const slack = w - usedW
+  let cx = x + (align === 'center' ? slack / 2 : align === 'right' ? slack : 0)
   const cy = y + (h - slotH * sc) / 2
   return items.map((item, idx) => {
     const bw = ws[idx] * sc
     const bh = slotH * sc
     const node = <g key={item.id} transform={`translate(${cx} ${cy})`}>
-      <BlockSvg item={item} width={bw} height={bh} fg={fg} subFg={subFg} dividerColor={dividerColor} system={system} />
+      <BlockSvg item={item} width={bw} height={bh} fg={fg} subFg={subFg} dividerColor={dividerColor} system={system} shExitInk={item.kind.type === 'exit-badge' ? shExitInk : undefined} />
     </g>
     cx += bw + gap * sc
     return node
@@ -83,6 +87,34 @@ export function WallSignSvg({
   const themeSub = themeInk === '#ffffff' ? 'rgba(255,255,255,0.82)' : 'rgba(23,23,23,0.72)'
   const arrowGeo = resolveArrowGeometry(arrowStd(doc.system), doc.topArrow)
 
+  if (doc.spec === 'sh-db-strip') {
+    const lowerHeight = 84
+    const upperHeight = height - lowerHeight
+    const lowerInk = doc.darkLowerStrip ? C.white : C.shDark
+    const arrowOnRight = doc.topArrow === 'right' || doc.topArrow.endsWith('-right')
+    const zones = [
+      { id: 'top', x: arrowOnRight ? width - 150 : 0, y: 0, width: 150, height: upperHeight, label: '方向' },
+      { id: 'middle', x: arrowOnRight ? 0 : 150, y: 0, width: width - 150, height: upperHeight, label: '主信息区' },
+      { id: 'bottom', x: 0, y: upperHeight, width, height: lowerHeight, label: '出口设施' },
+    ] as const
+    return <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" aria-label={doc.name}>
+      <title>{doc.name}</title>
+      <rect width={width} height={height} fill={C.white} />
+      <rect y={upperHeight} width={width} height={lowerHeight} fill={doc.darkLowerStrip ? C.shDark : C.white} />
+      <path d={`M0 1H${width} M0 ${height - 1}H${width}`} fill="none" stroke={C.shDark} strokeWidth={2} />
+      <g transform={`translate(${zones[0].x + 32} 42) scale(0.86)`}>
+        <path d={arrowGeo.d} fill={C.shDark} transform={arrowGeo.rotate === undefined ? undefined : `rotate(${arrowGeo.rotate} 50 50)`} />
+      </g>
+      {renderHorizontalRow(doc.middleBlocks, zones[1].x + 25, 4, width - 200, upperHeight - 8,
+        C.shDark, C.shDark, C.shDark, doc.system, undefined, arrowOnRight ? 'right' : 'left')}
+      {renderHorizontalRow(doc.bottomBlocks, 28, upperHeight, width - 56, lowerHeight, lowerInk, lowerInk, lowerInk,
+        doc.system, doc.darkLowerStrip ? C.shYellow : C.shDark)}
+      {onSelectModule && zones.map(({ id, label, ...bounds }) => <rect key={id} {...bounds} aria-label={label}
+        fill="transparent" stroke={activeModule === id ? '#3b82f6' : undefined} strokeWidth={2}
+        style={{ cursor: 'pointer' }} onClick={() => onSelectModule(id)} />)}
+    </svg>
+  }
+
   const isTall = doc.spec === 'tall'
   const isShortColor = doc.spec === 'short-color'
 
@@ -97,7 +129,7 @@ export function WallSignSvg({
   const midFg = isShortColor ? themeInk : '#17202a'
   const midSub = isShortColor ? themeSub : '#4b5563'
 
-  const botBg = isShortColor ? 'rgba(0,0,0,0.22)' : '#1f242c'
+  const botBg = isShortColor ? 'rgba(0,0,0,0.22)' : doc.system === 'shanghai' ? C.shDark : '#1f242c'
   const botFg = '#ffffff'
   const botSub = '#cdd3de'
 

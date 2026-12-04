@@ -6,7 +6,8 @@ import {
   Sparkles, SplitSquareVertical, Trash2, Upload, X,
 } from 'lucide-react'
 import { useMemo, useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent } from 'react'
-import { findPictograms, pictograms, systemFeaturedPictograms, type Pictogram } from '../../assets/pictograms'
+import { PictogramGroups } from '../../components/ui/PictogramGroups'
+import { findPictograms, pictograms, pictogramTitle, systemFeaturedPictograms, type Pictogram } from '../../assets/pictograms'
 import { resolveArrowGeometry } from '../../standards/arrows'
 import { useSettings } from '../../store/settingsStore'
 import type { Direction } from '../../types/document'
@@ -37,6 +38,7 @@ const directions8: { dir: Direction; label: string }[] = [
 ]
 
 const variantLabels: { id: LineBadgeVariant; label: string }[] = [
+  { id: 'sh-db-line', label: '上海规范' },
   { id: 'sh-square', label: '上海方块' },
   { id: 'mtr-pill', label: '港铁胶囊' },
   { id: 'jr-code', label: 'JR 站号' },
@@ -46,11 +48,11 @@ const variantLabels: { id: LineBadgeVariant; label: string }[] = [
 const jrServices = Object.keys(jrTrainTypes) as (keyof typeof jrTrainTypes)[]
 
 function defaultVariantFor(system: TransitSystem): LineBadgeVariant {
-  return system === 'shanghai' ? 'sh-square' : system === 'mtr' ? 'mtr-pill' : system === 'jr' ? 'jr-code' : 'bj-classic'
+  return system === 'shanghai' ? 'sh-db-line' : system === 'mtr' ? 'mtr-pill' : system === 'jr' ? 'jr-code' : 'bj-classic'
 }
 
-function defaultExitStyleFor(system: TransitSystem): 'sh-yellow' | 'mtr-yellow' | 'bj-box' | 'bj-long' | 'jr-yellow' {
-  return system === 'shanghai' ? 'sh-yellow' : system === 'mtr' ? 'mtr-yellow' : system === 'jr' ? 'jr-yellow' : 'bj-box'
+function defaultExitStyleFor(system: TransitSystem): Extract<BlockKind, { type: 'exit-badge' }>['style'] {
+  return system === 'shanghai' ? 'sh-db-exit' : system === 'mtr' ? 'mtr-yellow' : system === 'jr' ? 'jr-yellow' : 'bj-box'
 }
 
 type LeftSectionId = 'lines' | 'arrows' | 'exits' | 'facilities' | 'text' | 'presets'
@@ -103,6 +105,7 @@ export function MainSignEditor({ doc, onChange, onReplace, onConvertToFreeboard,
     en: 'Line 2',
     color: '#97d700',
     variant: defaultVariantFor(doc.system),
+    threeLetter: '',
     textMode: 'auto' as 'auto' | 'light' | 'dark',
   })
 
@@ -163,7 +166,7 @@ export function MainSignEditor({ doc, onChange, onReplace, onConvertToFreeboard,
 
   function facilityTile(pic: Pictogram) {
     const kind: BlockKind = { type: 'facility', symbolId: pic.id, frame: facilityFrame, bgColor: facilityBg }
-    return <button key={pic.id} className="studio-tile-btn" title={pic.name}
+    return <button key={pic.id} className="studio-tile-btn" title={pictogramTitle(pic)}
       draggable onDragStart={startPaletteDrag(kind)} onClick={() => addBlock(block(kind))}>
       <svg viewBox="0 0 100 100" width={22} height={22} fill="currentColor">
         {pic.paths.map((entry, idx) => <path key={idx} d={entry.d} fillRule={entry.fillRule} opacity={entry.opacity} />)}
@@ -271,6 +274,7 @@ export function MainSignEditor({ doc, onChange, onReplace, onConvertToFreeboard,
         ...prev,
         variant: defaultVariantFor(sys),
         code: firstLine?.code ?? prev.code,
+        threeLetter: '',
         cn: firstLine?.cn ?? prev.cn,
         en: firstLine?.en ?? prev.en,
         color: firstLine?.color ?? prev.color,
@@ -320,12 +324,8 @@ export function MainSignEditor({ doc, onChange, onReplace, onConvertToFreeboard,
     kind: {
       type: 'line-badge',
       system: doc.system,
-      variant: customBadge.variant,
-      code: customBadge.code,
-      cn: customBadge.cn,
-      en: customBadge.en,
-      color: customBadge.color,
-      textMode: customBadge.textMode,
+      ...customBadge,
+      threeLetter: customBadge.variant === 'jr-code' ? customBadge.threeLetter : undefined,
     },
   }), [doc.system, customBadge])
 
@@ -549,14 +549,9 @@ export function MainSignEditor({ doc, onChange, onReplace, onConvertToFreeboard,
                 ))}
                 {facilityFrame === 'color-square' && <input type="color" value={facilityBg} onChange={(e) => setFacilityBg(e.target.value)} style={{ width: 24, height: 22, padding: 0, border: 'none', background: 'none' }} />}
               </div>
-              {featuredPictograms.length > 0 && <>
-                <div className="studio-sub-label">{transitSystemNames[doc.system]} · {featuredPictograms.length} 枚专属图标</div>
-                <div className="studio-icon-grid cols-4">{featuredPictograms.map(facilityTile)}</div>
-              </>}
-              {otherPictograms.length > 0 && <div className="studio-icon-grid cols-4" style={{ marginTop: 8 }}>
-                {(search.trim() ? otherPictograms : otherPictograms.slice(0, 48)).map(facilityTile)}
-              </div>}
-              {!search.trim() && otherPictograms.length > 48 && <p className="muted" style={{ fontSize: 11, margin: '6px 0 0' }}>在左栏搜索全部 {pictograms.length} 枚图标</p>}
+              <PictogramGroups icons={[...featuredPictograms, ...otherPictograms]} query={search}
+                gridClass="studio-icon-grid cols-4" renderTile={facilityTile} />
+              {!matchingPictograms.length && <p className="muted compact">没有匹配的符号</p>}
               {matchingPictograms.length === 0 && <p className="muted">未找到匹配的图标</p>}
             </div>}
           </section>
@@ -721,6 +716,10 @@ export function MainSignEditor({ doc, onChange, onReplace, onConvertToFreeboard,
                 <label className="studio-field"><span>英文名</span>
                   <input value={customBadge.en} onChange={(e) => setCustomBadge({ ...customBadge, en: e.target.value })} />
                 </label>
+                {customBadge.variant === 'jr-code' && <label className="studio-field"><span>三字母站码</span>
+                  <input maxLength={3} value={customBadge.threeLetter} onChange={(e) =>
+                    setCustomBadge({ ...customBadge, threeLetter: e.target.value.toUpperCase().replace(/[^A-Z]/g, '') })} />
+                </label>}
                 <label className="studio-field"><span>色标 HEX</span>
                   <div className="studio-color-input">
                     <input type="color" value={customBadge.color} onChange={(e) => setCustomBadge({ ...customBadge, color: e.target.value })} />
@@ -736,10 +735,7 @@ export function MainSignEditor({ doc, onChange, onReplace, onConvertToFreeboard,
                 </label>
               </div>
               <button className="studio-primary-btn" style={{ marginTop: 8, width: '100%' }}
-                onClick={() => addBlock(block({
-                  type: 'line-badge', system: doc.system, variant: customBadge.variant,
-                  code: customBadge.code, cn: customBadge.cn, en: customBadge.en, color: customBadge.color, textMode: customBadge.textMode,
-                }))}>
+                onClick={() => addBlock(block(previewCustomBlock.kind))}>
                 <Plus size={14} /> 插入自定义线路标
               </button>
             </div>}
@@ -975,6 +971,11 @@ function BlockEditFields({ item, system, onClose, onUpdate }: BlockEditProps) {
           <label className="studio-field"><span>英文</span>
             <input value={k.en} onChange={(e) => onUpdate((b) => { if (b.kind.type === 'line-badge') b.kind.en = e.target.value })} />
           </label>
+          {k.variant === 'jr-code' && <label className="studio-field"><span>三字母站码</span>
+            <input maxLength={3} value={k.threeLetter ?? ''} onChange={(e) => onUpdate((b) => {
+              if (b.kind.type === 'line-badge') b.kind.threeLetter = e.target.value.toUpperCase().replace(/[^A-Z]/g, '')
+            })} />
+          </label>}
           <label className="studio-field"><span>线路色</span>
             <div className="studio-color-input">
               <input type="color" value={k.color} onChange={(e) => onUpdate((b) => { if (b.kind.type === 'line-badge') b.kind.color = e.target.value })} />
@@ -991,6 +992,7 @@ function BlockEditFields({ item, system, onClose, onUpdate }: BlockEditProps) {
         {k.type === 'exit-badge' && <div className="studio-form-grid single">
           <label className="studio-field"><span>出口标样式</span>
             <select value={k.style} onChange={(e) => onUpdate((b) => { if (b.kind.type === 'exit-badge') b.kind.style = e.target.value as typeof k.style })}>
+              <option value="sh-db-exit">上海规范黄字</option>
               <option value="sh-yellow">上海黄底数字</option>
               <option value="mtr-yellow">港铁黄底字母</option>
               <option value="bj-box">北京方框字母</option>

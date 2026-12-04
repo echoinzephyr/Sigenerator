@@ -18,7 +18,7 @@ export type SignThemeMode = 'dark-blue' | 'light-blue' | 'dark-gray' | 'light-gr
 export const signThemeLabels: Record<SignThemeMode, { name: string; desc: string; bg: string; fg: string; sub: string; divider: string }> = {
   'dark-blue': { name: '模式A · 经典深蓝', desc: '北京/港铁经典深蓝底', bg: '#092f52', fg: '#ffffff', sub: '#d6e4f2', divider: 'rgba(255,255,255,0.28)' },
   'light-blue': { name: '模式B · 浅色蓝字', desc: '纯白底深蓝字', bg: '#ffffff', fg: '#002538', sub: '#2e5166', divider: 'rgba(0,37,56,0.22)' },
-  'dark-gray': { name: '模式C · 现代深灰', desc: '上海地铁 / JR / 启元深灰底', bg: '#24272c', fg: '#ffffff', sub: '#cdd3de', divider: 'rgba(255,255,255,0.25)' },
+  'dark-gray': { name: '模式C · 现代深灰', desc: '上海地铁 / JR / 启元深灰底', bg: '#231f20', fg: '#ffffff', sub: '#cdd3de', divider: 'rgba(255,255,255,0.25)' },
   'light-gray': { name: '模式D · 现代浅灰', desc: '浅灰白底深灰字', bg: '#f4f5f7', fg: '#1c2026', sub: '#4d5565', divider: 'rgba(28,32,38,0.2)' },
   'jr-yellow': { name: '模式E · JR 出口黄', desc: 'JR 亮黄底黑字', bg: '#f7d117', fg: '#141923', sub: '#2f3542', divider: 'rgba(20,25,35,0.24)' },
 }
@@ -40,7 +40,7 @@ export const boardSizePresets: Record<BoardSizePreset, { label: string; rows: 1 
 
 export type GroupAlign = 'left' | 'center' | 'equidistant' | 'right'
 
-export type LineBadgeVariant = 'sh-square' | 'mtr-pill' | 'jr-code' | 'bj-classic' | 'bj-ribbon'
+export type LineBadgeVariant = 'sh-square' | 'sh-db-line' | 'mtr-pill' | 'jr-code' | 'bj-classic' | 'bj-ribbon'
 
 export const jrTrainTypes = {
   快速: { en: 'Rapid', color: '#c62d34' },
@@ -50,10 +50,10 @@ export const jrTrainTypes = {
 } as const
 
 export type BlockKind =
-  | { type: 'line-badge'; system: TransitSystem; variant: LineBadgeVariant; code: string; cn: string; en: string; color: string; textMode?: 'auto' | 'light' | 'dark' }
+  | { type: 'line-badge'; system: TransitSystem; variant: LineBadgeVariant; code: string; cn: string; en: string; color: string; threeLetter?: string; textMode?: 'auto' | 'light' | 'dark' }
   | { type: 'arrow'; system: TransitSystem; dir: Direction }
   | { type: 'text'; layout: '1cn-1en' | '1cn-2en' | '2cn-2en' | 'ruby'; cn: string; cn2?: string; en: string; en2?: string; ruby?: string; align: 'left' | 'center' | 'right' }
-  | { type: 'exit-badge'; style: 'sh-yellow' | 'mtr-yellow' | 'bj-box' | 'bj-long' | 'jr-yellow'; code: string; sub?: string }
+  | { type: 'exit-badge'; style: 'sh-yellow' | 'sh-db-exit' | 'mtr-yellow' | 'bj-box' | 'bj-long' | 'jr-yellow'; code: string; sub?: string }
   | { type: 'facility'; symbolId: string; frame: 'none' | 'square' | 'color-square'; bgColor?: string }
   | { type: 'divider'; style: 'line' | 'spacer-sm' | 'spacer-md' | 'spacer-lg' }
   | { type: 'ribbon-tag'; label: string; en: string; color: string; textMode?: 'auto' | 'light' | 'dark' }
@@ -97,9 +97,10 @@ export interface MainSignDoc {
 }
 
 // ══════════════ 2. Wall Sign Designer (3-Module Vertical Stack) ══════════════
-export type WallSpec = 'tall' | 'short-white' | 'short-color'
+export type WallSpec = 'tall' | 'short-white' | 'short-color' | 'sh-db-strip'
 
 export const wallSpecMeta: Record<WallSpec, { label: string; width: number; height: number }> = {
+  'sh-db-strip': { label: '上海规范墙面信息带 (1200×250)', width: 1200, height: 250 },
   tall: { label: '长标志牌 (360×880)', width: 360, height: 880 },
   'short-white': { label: '短牌 · 白色底 (360×540)', width: 360, height: 540 },
   'short-color': { label: '短牌 · 彩色底 (360×540)', width: 360, height: 540 },
@@ -114,6 +115,7 @@ export interface WallSignDoc {
   spec: WallSpec
   themeColor: string
   topArrow: Direction
+  darkLowerStrip?: boolean
   middleBlocks: MainSignBlock[]
   bottomBlocks: MainSignBlock[]
 }
@@ -135,6 +137,7 @@ export const stationTemplateMeta: Record<StationTemplateId, { name: string; syst
 }
 
 export interface BranchTarget {
+  stationCodeNum?: string
   stationCn: string
   stationEn: string
   lineCode: string
@@ -156,6 +159,10 @@ export interface StationSignDoc {
   stationCodePrefix: string
   stationCodeNum: string
   extraTranslation: string
+  threeLetterCode?: string
+  stationZh?: string
+  stationKo?: string
+  prevCodeNum?: string
   primaryLineName: string
   primaryLineEn: string
   primaryLineCode: string
@@ -331,15 +338,16 @@ export function createWallSign(name = '新建墙面标志', system: TransitSyste
     id: uid(),
     name,
     system,
-    spec: 'tall',
+    spec: system === 'shanghai' ? 'sh-db-strip' : 'tall',
     themeColor: colorMap[system],
+    ...(system === 'shanghai' ? { darkLowerStrip: true } : {}),
     topArrow: 'up',
     middleBlocks: [
-      block({ type: 'line-badge', system, variant: system === 'shanghai' ? 'sh-square' : system === 'mtr' ? 'mtr-pill' : system === 'jr' ? 'jr-code' : 'bj-classic', code: system === 'jr' ? 'JY' : '2', cn: system === 'jr' ? '山手線' : '2号线', en: system === 'jr' ? 'Yamanote Line' : 'Line 2', color: colorMap[system] }),
+      block({ type: 'line-badge', system, variant: system === 'shanghai' ? 'sh-db-line' : system === 'mtr' ? 'mtr-pill' : system === 'jr' ? 'jr-code' : 'bj-classic', code: system === 'jr' ? 'JY' : '2', cn: system === 'jr' ? '山手線' : '2号线', en: system === 'jr' ? 'Yamanote Line' : 'Line 2', color: colorMap[system] }),
       block({ type: 'text', layout: '1cn-1en', cn: '人民广场', en: 'People’s Square', align: 'center' }),
     ],
     bottomBlocks: [
-      block({ type: 'exit-badge', style: system === 'mtr' ? 'mtr-yellow' : system === 'beijing' ? 'bj-box' : 'sh-yellow', code: system === 'mtr' ? 'A1' : '1' }),
+      block({ type: 'exit-badge', style: system === 'shanghai' ? 'sh-db-exit' : system === 'mtr' ? 'mtr-yellow' : system === 'beijing' ? 'bj-box' : 'sh-yellow', code: system === 'mtr' ? 'A1' : '1' }),
       block({ type: 'facility', symbolId: 'elevator', frame: 'square' }),
       block({ type: 'facility', symbolId: 'wheelchair', frame: 'square' }),
     ],
@@ -386,7 +394,7 @@ export function createStationSign(name = '新建站名站牌', template: Station
     return {
       version: 3, designer: 'stasign', id: uid(), name, template,
       stationCn: '東 京', stationEn: 'Tōkyō', twoLineEn: false, ruby: 'とうきょう',
-      stationCodePrefix: 'JY', stationCodeNum: '01', extraTranslation: '东京  ·  도쿄',
+      stationCodePrefix: 'JY', stationCodeNum: '01', threeLetterCode: 'TYO', stationZh: '东京', stationKo: '도쿄', prevCodeNum: '30', extraTranslation: '东京  ·  도쿄',
       cityZoneMarks: ['山', '区'], secondaryCodePrefix: 'JC', secondaryCodeNum: '01', platformNumber: '4',
       primaryLineName: '山手線', primaryLineEn: 'Yamanote Line', primaryLineCode: 'JY', primaryColor: '#9acd32',
       multiBranch: false,
@@ -394,7 +402,7 @@ export function createStationSign(name = '新建站名站牌', template: Station
       isTerminus: false, mosaic: false, direction: 'both',
       prevCn: '有楽町', prevEn: 'Yūrakuchō',
       nextBranches: [
-        { stationCn: '神田', stationEn: 'Kanda', lineCode: 'JY', lineCn: '山手線', lineEn: 'Yamanote Line', lineColor: '#9acd32' },
+        { stationCn: '神田', stationEn: 'Kanda', stationCodeNum: '02', lineCode: 'JY', lineCn: '山手線', lineEn: 'Yamanote Line', lineColor: '#9acd32' },
         { stationCn: '神田', stationEn: 'Kanda', lineCode: 'JC', lineCn: '中央線', lineEn: 'Chūō Line', lineColor: '#f15a22' },
       ],
       transferColors: ['#f15a22', '#00b2e5'],

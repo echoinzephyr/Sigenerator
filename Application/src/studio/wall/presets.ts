@@ -16,9 +16,9 @@ interface WallSignPreset {
 
 export const wallSignPresets: WallSignPreset[] = [
   {
-    id: 'wall-sh-transfer', name: '上海 · 龙阳路换乘立柱', system: 'shanghai', spec: 'tall', color: '#008b9a', direction: 'up-right',
+    id: 'wall-sh-transfer', name: '上海 · 龙阳路换乘墙面信息带', system: 'shanghai', spec: 'sh-db-strip', color: '#00687f', direction: 'up-right',
     build: () => ({
-      middleBlocks: [block({ type: 'line-badge', variant: 'sh-square', ...findLine('shanghai', '磁浮') }),
+      middleBlocks: [block({ type: 'line-badge', variant: 'sh-db-line', ...findLine('shanghai', '磁浮') }),
         text('磁浮列车换乘', 'Transfer to Maglev'), block({ type: 'transfer-walk', minutes: '3', distance: '180' })],
       bottomBlocks: [facility('sh-maglev'), facility('elevator'), facility('sh-service-center')],
     }),

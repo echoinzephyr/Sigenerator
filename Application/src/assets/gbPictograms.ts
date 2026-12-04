@@ -82,5 +82,5 @@ const groups: readonly (readonly [string, readonly SymbolPath[]])[] = [
 ]
 
 export const gbPictograms: Pictogram[] = groups.flatMap(([category, symbols]) =>
-  symbols.map(([id, name, d]) => ({ id, name, category, paths: [{ d, fillRule: 'evenodd' }] })),
+  symbols.map(([id, name, d]) => ({ id, name, category, sourceTier: 'official-spec', standardRef: 'GB 5768.2', paths: [{ d, fillRule: 'evenodd' }] })),
 )

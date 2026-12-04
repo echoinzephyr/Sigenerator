@@ -81,7 +81,7 @@ const arrow = filled.extend({
 })
 const badge = filled.extend({
   type: z.literal('badge'), kind: z.enum(badgeKinds),
-  label: z.string(), detail: z.string().optional(), background: colorSchema, accent: colorSchema.optional(),
+  label: z.string(), detail: z.string().optional(), background: colorSchema, accent: colorSchema.optional(), threeLetter: z.string().optional(),
 })
 const stationStrip = filled.extend({
   type: z.literal('station-strip'), previous: z.string(), current: z.string(), next: z.string(),

@@ -1,3 +1,4 @@
+import { shLineBoxRatio } from '../../standards/helpers'
 import {
   boardSizePresets, jrTrainTypes, uid,
   type BlockKind, type BoardSizePreset, type GroupAlign, type MainSignBlock, type MainSignFace, type MainSignGroup, type TransitSystem,
@@ -50,6 +51,24 @@ export function textWidthEstimate(text: string, fontSize: number) {
   return Math.max(fontSize * 1.4, units * fontSize)
 }
 
+export function shLineBadgeMetrics(kind: Extract<BlockKind, { type: 'line-badge' }>, a: number) {
+  const parts = kind.code.trim().split(/[,，\s]+/).filter(Boolean)
+  const numbers = parts.every((number) => /^\d{1,2}$/.test(number)) ? parts : []
+  const boxesWidth = numbers.reduce((w, number) => w + a * shLineBoxRatio(number), 0) + a * 0.15 * Math.max(0, numbers.length - 1)
+  const cn = numbers.length ? '号线' : kind.cn || kind.code
+  const en = numbers.length > 1 ? 'Line ' + numbers.join(',') : kind.en || (numbers.length ? 'Line ' + numbers[0] : '')
+  const labelX = boxesWidth + a * 0.2
+  return { numbers, cn, en, labelX, width: labelX + Math.max(textWidthEstimate(cn, a * 0.57), textWidthEstimate(en, a * 0.23)) }
+}
+
+export function shExitMetrics(code: string, a: number) {
+  // Width of an Arial digit, comma or hyphen, expressed in ems.
+  const units = Array.from(code).reduce((w, char) =>
+    w + (char === ',' || char === ' ' ? 0.278 : char === '-' ? 0.333 : 0.58), 0)
+  const labelX = a * (units * 1.32 + 0.2)
+  return { labelX, width: labelX + a * 1.21 }
+}
+
 export function transferWalkLabel({ minutes, distance }: Extract<BlockKind, { type: 'transfer-walk' }>, system: TransitSystem) {
   const time = system === 'jr' ? `徒歩約 ${minutes} 分` : system === 'mtr' ? `約 ${minutes} 分鐘` : `约 ${minutes} 分钟`
   return [minutes.trim() && time, distance.trim() && `${distance} m`].filter(Boolean).join(' · ')
@@ -64,11 +83,13 @@ export function measureBlockWidth(item: MainSignBlock, h: number): number {
     case 'facility':
       return Math.round(h * 0.88)
     case 'exit-badge': {
+      if (k.style === 'sh-db-exit') return Math.ceil(shExitMetrics(k.code, h * 0.82).width)
       if (k.style === 'bj-long') return Math.round(h * 1.65)
       if (k.style === 'jr-yellow') return Math.round(Math.max(h * 1.1, textWidthEstimate(k.code, h * 0.42) + h * 0.45))
       return Math.round(h * (k.code.length > 2 ? 1.15 : 0.92))
     }
     case 'line-badge': {
+      if (k.variant === 'sh-db-line') return Math.ceil(shLineBadgeMetrics(k, h * 0.82).width)
       if (k.variant === 'sh-square') return Math.round(h * (k.code.length > 2 ? 1.45 : 0.92))
       if (k.variant === 'jr-code') return Math.round(h * 0.86)
       if (k.variant === 'mtr-pill') {

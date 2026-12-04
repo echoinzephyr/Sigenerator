@@ -34,18 +34,20 @@ const cardinalRotations: Partial<Record<Direction, number>> = {
  * Standard-accurate base "up" arrow silhouettes in 0..100 viewBox:
  * - gb5768: GB 5768.2 tapered swallowtail highway arrow (sharp swept barbs + clean shaft)
  * - mtr: Hong Kong MTR classic crisp 45° chamfered wing arrow
- * - shanghai-metro: Modern flat-capped transit arrow with balanced stroke thickness
- * - jr: Bold, high-contrast JR East / JIS Z 8210 geometric arrow
+ * - shanghai-metro: DB31/T 1104 draft Fig. 7/13, full-height a module
+ * - jr: JR East historical sign manual, cardinal and distinct diagonal silhouettes
  * - minecraft: Crisp 7x7 pixel grid arrow
  */
 const baseUpPaths: Record<StandardId, string> = {
   gb5768: 'M50 3 L88 45 L79 52 L60 36 L60 96 L40 96 L40 36 L21 52 L12 45 Z',
-  'shanghai-metro': 'M50 6 L90 46 L79 57 L58 36 L58 94 L42 94 L42 36 L21 57 L10 46 Z',
+  'shanghai-metro': 'M50 0 L88 38 V62 L62 36 V100 H38 V36 L12 62 V38 Z',
   mtr: 'M50 5 L92 47 L92 65 L60 33 L60 95 L40 95 L40 33 L8 65 L8 47 Z',
-  jr: 'M50 4 L95 49 L80 64 L62 46 L62 96 L38 96 L38 46 L20 64 L5 49 Z',
+  jr: 'M44 100 V31 L4 74 V52 L50 0 L96 52 V74 L56 31 V100 Z',
   custom: 'M50 6 L90 46 L79 57 L58 36 L58 94 L42 94 L42 36 L21 57 L10 46 Z',
   minecraft: 'M43 0 H57 V14 H71 V29 H86 V43 H57 V100 H43 V43 H14 V29 H29 V14 H43 Z',
 }
+
+const jrDiagonal = 'M5 23 L19 10 L92 5 L91 79 L77 95 L78 29 L16 91 L7 82 L68 21 Z'
 
 const specialPaths: Partial<Record<Direction, string>> = {
   'left-right': 'M4 50 L34 20 L34 39 L66 39 L66 20 L96 50 L66 80 L66 61 L34 61 L34 80 Z',
@@ -61,6 +63,7 @@ const specialPaths: Partial<Record<Direction, string>> = {
 export function resolveArrowGeometry(style: StandardId, direction: Direction): { d: string; rotate?: number } {
   const rotate = cardinalRotations[direction]
   if (rotate !== undefined) {
+    if (style === 'jr' && rotate % 90 === 45) return { d: jrDiagonal, rotate: rotate - 45 }
     return { d: baseUpPaths[style] ?? baseUpPaths.custom, rotate }
   }
   return { d: specialPaths[direction] ?? baseUpPaths[style] }

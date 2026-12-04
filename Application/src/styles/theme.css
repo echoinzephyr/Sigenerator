@@ -2633,3 +2633,31 @@ button > svg { flex: none; }
   .pref-shell { grid-template-columns: 184px minmax(0, 1fr); }
   .pref-surface-grid, .pref-accent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.pictogram-group { margin-block: 9px; }
+.pictogram-group > summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+  padding-block: 5px;
+}
+.pictogram-group > summary small {
+  opacity: 0.65;
+  margin-inline-start: 4px;
+  font-weight: 400;
+}
+
+.wall-viewing-distance { position: relative; }
+.wall-viewing-distance > summary { cursor: pointer; }
+.wall-viewing-distance-note {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+  min-width: 220px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--panel-bg, #262a32);
+  color: var(--text-primary, #f4f5f7);
+  box-shadow: 0 3px 14px #0005;
+}
+.wall-viewing-distance-note > ul { padding-inline-start: 16px; }

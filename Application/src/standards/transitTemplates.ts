@@ -1,8 +1,8 @@
 import {
   C, arrow, badge, board, bounds, choice, direction, field, icon, jrColors, jrLineColors, mtrColors, names,
-  parseLines, shape, shanghaiColors, shanghaiLineBadge, text, type Template,
+  parseLines, shape, shanghaiColors, shanghaiLineBadge, shLineBoxRatio, text, type Template,
 } from './helpers'
-import { linesBySystem, stationDatabase } from '../studio/data/stationDatabase'
+import { findLine, linesBySystem, stationDatabase } from '../studio/data/stationDatabase'
 import { jrTrainTypes } from '../studio/types/studio'
 import { contrastOutline } from '../renderer/SignSvgRenderer'
 
@@ -35,7 +35,191 @@ function directoryRows(p: Record<string, string>, options: { width: number; star
   })
 }
 
+const vectorPath = (id: string, path: string, x: number, y: number, w: number, h: number, color: string, stroke?: string, strokeWidth?: number) =>
+  ({ ...shape(id, x, y, w, h, color, { kind: 'path', stroke, strokeWidth }), path })
+
+function dbLineBoxes(lines: string[], x: number, y: number, a: number) {
+  const nodes = lines.flatMap((code, i) => {
+    const route = findLine('shanghai', code)
+    const w = a * shLineBoxRatio(code)
+    const nodes = [
+      shape('线路色块 ' + i, x, y, w, a, route.color),
+      text('线路编号 ' + i, code, x, y + a * 0.05, w, a * 0.9, route.darkText ? C.black : C.white, { align: 'center', bold: false, font: 'Arial' }),
+    ]
+    x += w + 0.15 * a
+    return nodes
+  })
+  return { nodes, labelX: x - a * 0.15 + a * 0.2 }
+}
+
+const shExternalChevron = 'M95 0H64L5 50L64 100H95L36 50Z'
+const shRescueLeft = 'M100 0H12L0 50L12 100H100Z'
+const shRescueRight = 'M0 0H88L100 50L88 100H0Z'
+const shFloorShape = 'M47.5 1.6Q50 0 52.5 1.6L98 29Q100 31 96 32H83Q81 32 81 34V95Q81 98 77 98H23Q19 98 19 95V34Q19 32 17 32H4Q0 32 2 29Z'
+
+const shFloorInset = 'M48.5 2.8Q50 1.9 51.5 2.8L95.5 28.4Q98 30.5 94.7 30.7H83Q79.4 30.7 79.4 34V95Q79.4 96.8 77 96.8H23Q20.6 96.8 20.6 95V34Q20.6 30.7 17 30.7H5.3Q2 30.5 4.5 28.4Z'
+
+const shDbTemplates: Template[] = [
+  {
+    id: 'sh-db-pole-external', name: '上海规范 · 站外蓝底导向牌', category: 'DB31/T 1104 载体', standard: 'shanghai-metro',
+    size: [1640, 420], board: board(C.shOutside),
+    fields: [...names('申江路', 'Shenjiang Road'), field('lines', '线路（1–4 条）', '2,12,22'),
+      field('distance', '步行距离', '50m'), choice('direction', '方向', 'left', ['left', 'right'])],
+    layout: (p) => {
+      const lines = parseLines(p.lines, 4)
+      const codes = lines.length ? lines : ['12']
+      const route = findLine('shanghai', codes[0])
+      const numbered = codes.every((code) => /^\d{1,2}$/.test(code))
+      const right = p.direction === 'right'
+      const start = right ? 35 : 200
+      const boxes = dbLineBoxes(numbered ? codes : [], start + 500, 46, 142)
+      const suffix = numbered ? '号线' : route.cn
+      const english = numbered ? 'Line ' + codes.join(',') : route.en
+      const name = p.title.trim()
+      return [
+        shape('白边', 16, 16, 1608, 388, C.shOutside, { stroke: C.white, strokeWidth: 10 }),
+        vectorPath('方向', right ? 'M5 0H36L95 50L36 100H5L64 50Z' : shExternalChevron,
+          right ? 1455 : 37, 46, 145, 328, C.white),
+        shape('地铁图符底', start, 46, 330, 328, C.white),
+        icon(numbered ? 'subway' : route.suburban ? 'sh-suburban-rail' : route.accent ? 'sh-maglev' : 'subway',
+          start + 18, 63, 294, C.shOutside, '国标地铁图符'),
+        shape('申通标底', start + 348, 46, 142, 142, C.white),
+        icon('sh-metro-mark', start + 354, 52, 130, C.shMark),
+        ...boxes.nodes,
+        text('线路名称', suffix, numbered ? boxes.labelX : start + 506, 76, 150, 71),
+        text('线路英文', english, start + 348, 203, 520, 55, C.white, { font: 'Arial', bold: false }),
+        text('站名', name && !name.endsWith('站') ? name + '站' : name, start + 348, 286, 405, 59),
+        text('英文站名', p.english, start + 348, 348, 570, 24, C.white, { font: 'Arial', bold: false }),
+        shape('白色距离胶囊', right ? 1170 : 1320, 297, 230, 66, C.white, { radius: 14 }),
+        text('距离', p.distance, right ? 1170 : 1320, 304, 230, 53, C.shOutside, { align: 'center', font: 'Arial', bold: false }),
+      ]
+    },
+  },
+  {
+    id: 'sh-db-fire-rescue', name: '上海规范 · 消防救援专用通道牌', category: 'DB31/T 1104 载体', standard: 'shanghai-metro',
+    size: [1640, 360], board: board('transparent'),
+    fields: [field('title', '标识文字', '车站消防救援专用通道'), choice('direction', '方向', 'left', ['left', 'right'])],
+    layout: (p) => {
+      const right = p.direction === 'right'
+      const d = right ? shRescueRight : shRescueLeft
+      return [
+        vectorPath('消防救援牌面', d, 0, 0, 1640, 360, C.shMark),
+        vectorPath('白色外线', d, 14, 14, 1612, 332, C.white),
+        vectorPath('红色外框', d, 25, 24, 1590, 312, C.shMark),
+        vectorPath('白色内线', d, 53, 42, 1534, 276, C.white),
+        vectorPath('红色文字区', d, 73, 60, 1494, 240, C.shMark),
+        text('车站消防救援专用通道', p.title, right ? 64 : 220, 90, 1345, 166, C.white, { align: 'center', bold: false }),
+      ]
+    },
+  },
+  {
+    id: 'sh-db-entrance-pos', name: '上海规范 · 入口位置标识', category: 'DB31/T 1104 载体', standard: 'shanghai-metro',
+    size: [1400, 300], board: board(C.shDark),
+    fields: [...names('申江路站', 'Shenjiang Road Station'), field('lines', '地铁线路', '12,21'),
+      field('gate', '出入口编号', '3'), direction('right')],
+    layout: (p) => {
+      const lines = parseLines(p.lines, 4).filter((line) => /^\d{1,2}$/.test(line))
+      const boxes = dbLineBoxes(lines.length ? lines : ['12'], 161, 30, 71)
+      return [
+        icon('sh-metro-mark', 34, 28, 107, C.white),
+        ...boxes.nodes,
+        text('号线', '号线', boxes.labelX, 38, 90, 40),
+        text('英文线路', 'Line ' + (lines.length ? lines.join(',') : '12'), 161, 107, 480, 25, C.white, { font: 'Arial' }),
+        text('站名', p.title, 36, 149, 845, 70),
+        text('英文站名', p.english, 36, 229, 835, 32, C.white, { font: 'Arial' }),
+        shape('分隔', 889, 42, 3, 214, C.white),
+        text('号口', p.gate, 940, 59, 155, 166, C.shYellow, { font: 'Arial', bold: false, align: 'center' }),
+        text('号口中文', '号口', 1093, 92, 140, 55, C.shYellow),
+        text('号口英文', 'Gate', 1093, 156, 140, 30, C.shYellow, { font: 'Arial' }),
+        arrow('出站方向', 'shanghai-metro', p.direction, 1254, 91, 96, C.shYellow),
+      ]
+    },
+  },
+  {
+    id: 'sh-db-passage', name: '上海规范 · 外部连通道位置标识', category: 'DB31/T 1104 载体', standard: 'shanghai-metro',
+    size: [1200, 250], board: board(C.shDark),
+    fields: [...names('汉中路站', 'Hanzhong Road Station'), field('code', '连通道编号', 'A'), choice('mode', '通行方向', 'out', ['in', 'out'], { in: '进站', out: '出站' })],
+    layout: (p) => {
+      const ink = p.mode === 'in' ? C.white : C.shYellow
+      return [
+        text('连接地点', p.title, 38, 52, 650, 71, ink),
+        text('英文地点', p.english, 38, 138, 650, 35, ink, { font: 'Arial', bold: false }),
+        shape('分隔', 720, 45, 2, 160, ink),
+        text('连通道', '连通道', 754, 78, 257, 55, ink),
+        text('Passage', 'Passage', 754, 144, 257, 29, ink, { font: 'Arial' }),
+        text('连通道编号', p.code, 986, 51, 174, 132, ink, { font: 'Arial', align: 'center', bold: false }),
+      ]
+    },
+  },
+  {
+    id: 'sh-db-wall-strip', name: '上海规范 · 250 mm 墙面信息带', category: 'DB31/T 1104 载体', standard: 'shanghai-metro',
+    size: [1420, 250], board: board(C.white),
+    fields: [...names('售票处', 'Tickets'), direction('left'), choice('tone', '板面底色', 'white', ['white', 'dark'], { white: '白色', dark: '深灰' })],
+    boardOverrides: (p) => ({ color: p.tone === 'dark' ? C.shDark : C.white }),
+    layout: (p) => {
+      const dark = p.tone === 'dark'
+      const ink = dark ? C.white : C.shDark
+      return [
+        shape('上细线', 0, 0, 1420, 2, ink),
+        shape('下细线', 0, 248, 1420, 2, ink),
+        arrow('售票方向', 'shanghai-metro', p.direction, 36, 44, 160, ink),
+        shape('售票图符细框', 233, 43, 162, 162, 'transparent', { stroke: ink, strokeWidth: 3 }),
+        icon('tickets', 243, 53, 142, ink, '售票符号'),
+        text('设施中文', p.title, 420, 50, 514, 91, ink, { bold: false }),
+        text('设施英文', p.english, 420, 151, 514, 37, ink, { font: 'Arial', bold: false }),
+        shape('卫生间图符细框', 1010, 43, 162, 162, 'transparent', { stroke: ink, strokeWidth: 3 }),
+        icon('restroom', 1020, 53, 142, ink, '卫生间'),
+        arrow('卫生间方向', 'shanghai-metro', 'right', 1218, 44, 160, ink),
+      ]
+    },
+  },
+  {
+    id: 'sh-db-exit-totem', name: '上海规范 · 出入口信息组合立牌', category: 'DB31/T 1104 载体', standard: 'shanghai-metro',
+    size: [800, 2000], board: board(C.shDark),
+    fields: [field('exit', '出口编号', '3'), ...names('老沪闵路', 'Laohumin Road'), field('road2', '第二道路', '龙华寺'),
+      field('english2', '第二道路英文', 'Longhua Temple'), direction('right')],
+    layout: (p) => [
+      text('巨型出口号', p.exit, 76, 90, 648, 875, C.shYellow, { align: 'center', font: 'Arial', bold: false }),
+      text('出口中文', '出口', 72, 968, 418, 105, C.shYellow),
+      text('出口英文', 'EXIT', 72, 1080, 418, 49, C.shYellow, { font: 'Arial' }),
+      text('街道', p.title, 72, 1210, 485, 81, C.shYellow),
+      text('街道英文', p.english, 72, 1299, 480, 42, C.shYellow, { font: 'Arial' }),
+      text('第二道路', p.road2, 72, 1374, 480, 81, C.shYellow),
+      text('第二道路英文', p.english2, 72, 1462, 480, 42, C.shYellow, { font: 'Arial' }),
+      arrow('出口方向', 'shanghai-metro', p.direction, 573, 1218, 150, C.shYellow),
+      shape('直梯框', 87, 1664, 148, 148, 'transparent', { stroke: C.shYellow, strokeWidth: 3 }),
+      icon('elevator', 97, 1674, 128, C.shYellow, '直梯'),
+      shape('卫生间框', 281, 1664, 148, 148, 'transparent', { stroke: C.white, strokeWidth: 3 }),
+      icon('restroom', 291, 1674, 128, C.white, '卫生间'),
+      shape('无障碍框', 475, 1664, 148, 148, 'transparent', { stroke: C.white, strokeWidth: 3 }),
+      icon('wheelchair', 485, 1674, 128, C.white, '无障碍'),
+    ],
+  },
+  {
+    id: 'sh-db-floor-arrow', name: '上海规范 · 箭头形换乘地贴', category: 'DB31/T 1104 载体', standard: 'shanghai-metro',
+    size: [1000, 1500], board: board('transparent'), fields: [shLine('13')],
+    layout: (p) => {
+      const line = findLine('shanghai', p.line)
+      const ink = line.darkText ? C.shDark : C.white
+      const numeric = /^\d+$/.test(line.code)
+      return [
+        vectorPath('地贴轮廓', shFloorShape, 0, 0, 1000, 1500, line.suburban ? '#c7c8c8' : C.shDark),
+        vectorPath('线路色', shFloorInset, 0, 0, 1000, 1500, line.color),
+        ...(numeric ? [
+          text('线路编号', line.code, 190, 340, 620, 425, ink, { align: 'center', font: 'Arial', bold: false }),
+          text('号线', '号线', 190, 792, 620, 212, ink, { align: 'center', bold: false }),
+          text('线路英文', line.en, 190, 1072, 620, 124, ink, { align: 'center', font: 'Arial', bold: false }),
+        ] : [
+          text('线路名称', line.cn, 414, 326, 340, 188, ink, { vertical: true, bold: false }, 1030),
+          { ...text('线路英文', line.en, 28, 734, 738, 74, ink, { align: 'center', font: 'Arial', bold: false }), rotation: 90 },
+        ]),
+      ]
+    },
+  },
+]
+
 export const shanghaiTemplates: Template[] = [
+  ...shDbTemplates,
   // 1. 站厅综合导向牌
   {
     id: 'sh-concourse', name: '站厅综合导向牌', category: '站厅与换乘', standard: 'shanghai-metro', size: [960, 320], board: board(C.gray),
@@ -268,7 +452,7 @@ export const shanghaiTemplates: Template[] = [
     fields: [...names('磁浮列车', 'Maglev'), shLine('磁浮'), field('terminal', '航站楼', '浦东1号2号航站楼'),
       field('terminalEn', '航站楼英文', 'Pudong Airport Terminal 1 & 2'), direction('left')],
     layout: (p) => [
-      shape('主线色条', 0, 0, 1040, 14, shanghaiColors[p.line] ?? '#008b9a'),
+      shape('主线色条', 0, 0, 1040, 14, shanghaiColors[p.line] ?? '#00687f'),
       arrow('磁浮方向', 'shanghai-metro', p.direction, 46, 76, 106),
       icon('sh-maglev', 178, 60, 122),
       text('磁浮名', p.title, 320, 45, 650, 58, C.white, { secondary: p.english }),
@@ -295,7 +479,36 @@ export const shanghaiTemplates: Template[] = [
   },
 ]
 
+const mtrExitSplit: Template = {
+  id: 'mtr-exit-split', name: '港鐵 · A3 / A4 分流出口燈箱', category: '出入口与设施', standard: 'mtr',
+  size: [1280, 260], board: board(C.navy),
+  fields: [
+    field('exit1', '左側出口', 'A3'), field('title1', '左側地標', '何文田邨/愛民邨'), field('english1', '左側英文', 'Ho Man Tin Estate/Oi Man Estate'),
+    field('exit2', '右側出口', 'A4'), field('title2', '右側地標', '朗賢峯'), field('english2', '右側英文', 'ONMANTIN'),
+  ],
+  layout: (p) => [
+    arrow('左側方向', 'mtr', 'left', 28, 82, 96),
+    badge('左側出口', 'mtr-exit', p.exit1, 145, 68, 112, 124, C.yellow, C.black),
+    text('左側地標', p.title1, 285, 69, 316, 49, C.white, { secondary: p.english1 }),
+    shape('分隔', 639, 46, 2, 168, C.white),
+    badge('右側出口', 'mtr-exit', p.exit2, 676, 68, 112, 124, C.yellow, C.black),
+    text('右側地標', p.title2, 816, 69, 302, 49, C.white, { secondary: p.english2 }),
+    arrow('右側方向', 'mtr', 'right', 1156, 82, 96),
+  ],
+}
+
 export const mtrTemplates: Template[] = [
+  mtrExitSplit,
+  {
+    id: 'mtr-accessible-guide', name: '港鐵 · 暢通易達設施導向', category: '出入口与设施', standard: 'mtr',
+    size: [960, 250], board: board(C.navy),
+    fields: [...names('暢通易達洗手間', 'Accessible Toilet'), direction()],
+    layout: (p) => [
+      icon('mtr-accessible-toilet', 38, 44, 158, C.white, '暢通易達設施'),
+      text('設施名稱', p.title, 231, 49, 540, 67, C.white, { secondary: p.english }),
+      arrow('方向', 'mtr', p.direction, 786, 58, 134),
+    ],
+  },
   // 1. 经典马赛克站名牌
   {
     id: 'mtr-mosaic', name: '经典马赛克站名牌', category: '站名与月台', standard: 'mtr', size: [960, 420], board: { ...board('#0071ce'), mosaic: true },
@@ -320,7 +533,7 @@ export const mtrTemplates: Template[] = [
   // 3. 大堂出入口指示牌
   {
     id: 'mtr-exit', name: '大堂出入口指示牌', category: '出入口与设施', standard: 'mtr', size: [960, 260], board: board(C.navy),
-    fields: [...names('德輔道中', 'Des Voeux Road Central'), field('exit', '出口编号', 'B1'), direction()],
+    fields: [...names('何文田邨/愛民邨/朗賢峯', 'Ho Man Tin Estate/Oi Man Estate/ONMANTIN'), field('exit', '出口编号', 'A'), direction()],
     layout: (p) => [
       badge('出口', 'mtr-exit', p.exit, 44, 64, 138, 132, C.yellow, C.black),
       text('出口目的地', p.title, 218, 62, 500, 58, C.white, { secondary: p.english }),
@@ -512,45 +725,83 @@ export const mtrTemplates: Template[] = [
 ]
 
 export const jrTemplates: Template[] = [
+  {
+    id: 'jr-2016-gate-entrance', name: 'JR 東日本 · 4言語改札口入口標', category: '番线与案内', standard: 'jr',
+    size: [1100, 200], board: board(C.greenJR, 'single', 0, '#151515'),
+    fields: [...names('新宿駅', 'Shinjuku Station'), field('gate', '日本語', '東口'), field('gateEn', 'English', 'East Entrance'),
+      field('gateZh', '简体中文', '东入口'), field('gateKo', '한국어', '동쪽 입구')],
+    layout: (p) => [
+      icon('jr-mark', 23, 0, 202, C.white),
+      text('駅名', p.title, 246, 20, 467, 80),
+      text('駅名英語', p.english, 246, 108, 467, 53, C.white, { font: 'Arial', bold: false }),
+      text('日本語', p.gate, 785, 24, 290, 64),
+      text('English', p.gateEn, 785, 96, 290, 31, C.white, { font: 'Arial', bold: false }),
+      text('简体中文', p.gateZh, 785, 136, 115, 26, C.white, { font: 'Noto Sans SC', bold: false }),
+      text('한국어', p.gateKo, 908, 136, 166, 26, C.white, { font: 'Malgun Gothic', bold: false }),
+    ],
+  },
+  {
+    id: 'jr-2016-exit-guide', name: 'JR 東日本 · 4言語出口・のりかえ誘導標', category: '番线与案内', standard: 'jr',
+    size: [1000, 242], board: board(C.yellowJR, 'single', 0, '#151515'),
+    fields: [...names('西口', 'West Exit'), field('zh', '简体中文', '西出口'), field('ko', '한국어', '서쪽 출구'), direction()],
+    layout: (p) => {
+      const left = p.direction.includes('left')
+      const x = left ? 274 : 70
+      return [
+        text('日本語', p.title, x, 21, 581, 78, C.black, { align: 'center' }),
+        text('English', p.english, x, 108, 581, 45, C.black, { align: 'center', font: 'Arial' }),
+        text('简体中文', p.zh, x + 30, 169, 248, 32, C.black, { align: 'center', font: 'Noto Sans SC' }),
+        text('한국어', p.ko, x + 303, 169, 248, 32, C.black, { align: 'center', font: 'Malgun Gothic' }),
+        arrow('方向', 'jr', p.direction, left ? 52 : 766, 30, 182, C.black),
+      ]
+    },
+  },
   // 1. JR 东日本标准站名标（駅名標）
   {
     id: 'jr-station', name: 'JR 东日本站名标 (駅名標)', category: '站名标', standard: 'jr', size: [960, 480], board: board(C.white),
     fields: [
       ...names('東 京', 'Tōkyō'), field('ruby', '平假名', 'とうきょう'), field('code', '线路代号', 'JY'),
-      field('number', '车站编号', '01'), field('previous', '前一站', '有楽町'), field('previousEn', '前一站罗马音', 'Yūrakuchō'),
+      field('number', '车站编号', '01'), field('threeLetter', '三字母站码', 'TYO'), field('previous', '前一站', '有楽町'), field('previousEn', '前一站罗马音', 'Yūrakuchō'),
       field('next', '后一站', '神田'), field('nextEn', '后一站罗马音', 'Kanda'),
       choice('line', '线路', '山手線', Object.keys(jrColors)), field('translation', '中韩附注', '东京  ·  도쿄'),
     ],
     layout: (p) => [
-      badge('站号', 'jr-station-code', p.code, 48, 66, 114, 132, C.white, C.ink, p.number, jrColors[p.line] ?? C.greenJR),
-      text('站名及发音', p.title, 184, 24, 680, 108, C.ink, { align: 'center', ruby: p.ruby, secondary: p.english, letterSpacing: 12 }),
+      { ...badge('站号', 'jr-station-code', p.code, 82, 52, 114, 142, C.white, C.ink, p.number, jrColors[p.line] ?? C.greenJR), threeLetter: p.threeLetter },
+      text('站名及发音', p.title, 220, 29, 520, 102, C.ink, { align: 'center', letterSpacing: 9 }),
+      text('站名平假名', p.ruby, 220, 145, 520, 33, C.ink, { align: 'center' }),
+      text('站名罗马音', p.english, 220, 192, 520, 39, C.ink, { align: 'center', font: 'Arial' }),
       {
         ...bounds('JR 站名色带', 24, 262, 912, 138), type: 'station-strip', variant: 'jr-band',
         previous: p.previous, current: p.title, next: p.next,
         previousEn: p.previousEn, nextEn: p.nextEn,
         lineColor: jrColors[p.line] ?? C.greenJR, accentColor: C.greenJR, color: C.ink, transferColors: [],
       },
-      text('其他语言站名', p.translation, 160, 422, 640, 28, '#4a5262', { align: 'center', bold: false }),
+      text('其他语言站名', p.translation.split('·')[0]?.trim() ?? '', 722, 58, 205, 29, C.ink, { bold: false, font: 'Noto Sans SC' }),
+      text('한국어', p.translation.split('·')[1]?.trim() ?? '', 722, 101, 205, 29, C.ink, { bold: false, font: 'Malgun Gothic' }),
     ],
   },
   // 2. JR 柱式竖版站名牌（たて型駅名標）
   {
     id: 'jr-pillar', name: 'JR 柱式竖版站名牌', category: '站名标', standard: 'jr', size: [260, 760], board: board(C.white),
     fields: [
-      field('ruby', '平假名', 'しんじゅく'), field('title', '竖排汉字站名', '新宿'),
-      field('english', '罗马音', 'Shinjuku'), field('code', '线路代号', 'JY'),
-      field('number', '站号', '17'), choice('line', '线路', '山手線', Object.keys(jrColors)),
+      field('ruby', '平假名', 'はままつちょう'), field('title', '汉字站名（无平假名时显示）', '浜松町'),
+      field('english', '罗马音', 'Hamamatsuchō'), field('code', '线路代号', 'JK'),
+      field('number', '站号', '23'), field('threeLetter', '三字母站码', 'HMC'),
+      field('zh', '简体中文', '滨松町'), field('ko', '한국어', '하마마츠초'),
+      choice('line', '线路', '京浜東北線', Object.keys(jrColors)),
     ],
     layout: (p) => {
       const col = jrColors[p.line] ?? C.greenJR
       return [
-        shape('顶部JR绿条', 0, 0, 260, 22, C.greenJR),
-        shape('线路色条', 0, 22, 260, 18, col),
-        badge('站号框', 'jr-station-code', p.code, 74, 62, 112, 126, C.white, C.ink, p.number, col),
-        text('平假名', p.ruby, 20, 212, 220, 26, C.ink, { align: 'center' }),
-        text('竖排站名', p.title, 40, 264, 180, 118, C.ink, { vertical: true }, 360),
-        text('罗马音', p.english, 16, 650, 228, 34, C.ink, { align: 'center' }),
-        shape('底部色条', 0, 738, 260, 22, col),
+        shape('顶部JR绿条', 0, 0, 260, 2, '#888888'),
+        shape('线路色条', 104, 18, 52, 78, col),
+        { ...badge('站号框', 'jr-station-code', p.code, 78, 451, 104, 130, C.white, C.ink, p.number, col), threeLetter: p.threeLetter },
+        text('平假名', p.ruby, 38, 110, 184, 57, C.ink, { vertical: true }, 322),
+        { ...text('竖排站名', p.title, 38, 110, 184, 57, C.ink, { vertical: true }, 322), visible: !p.ruby },
+        text('罗马音', p.english, 12, 606, 236, 34, C.ink, { align: 'center', font: 'Arial' }),
+        text('简体中文', p.zh, 12, 650, 236, 27, C.ink, { align: 'center', font: 'Noto Sans SC' }),
+        text('한국어', p.ko, 12, 685, 236, 27, C.ink, { align: 'center', font: 'Malgun Gothic' }),
+        shape('底部色条', 0, 758, 260, 2, '#888888'),
       ]
     },
   },

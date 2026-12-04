@@ -23,10 +23,10 @@ const walk = (minutes: string, distance: string) => block({ type: 'transfer-walk
 const service = (type: keyof typeof jrTrainTypes) => block({ type: 'jr-train-type', service: type })
 const platform = (code: string, line: string) => block({ type: 'mtr-platform-circle', code, color: findLine('mtr', line).color })
 
-function lineBadge(system: Exclude<TransitSystem, 'beijing'>, code: string, number = '') {
+function lineBadge(system: Exclude<TransitSystem, 'beijing'>, code: string, number = '', threeLetter?: string) {
   const { cn, en, color, darkText } = findLine(system, code)
-  const variant = system === 'shanghai' ? 'sh-square' : system === 'mtr' ? 'mtr-pill' : 'jr-code'
-  return block({ type: 'line-badge', system, variant, code, cn: system === 'jr' ? number : cn, en, color, textMode: darkText ? 'dark' : 'auto' })
+  const variant = system === 'shanghai' ? 'sh-db-line' : system === 'mtr' ? 'mtr-pill' : 'jr-code'
+  return block({ type: 'line-badge', system, variant, code, cn: system === 'jr' ? number : cn, en, color, ...(threeLetter && { threeLetter }), textMode: darkText ? 'dark' : 'auto' })
 }
 
 function twoRows(topItems: MainSignBlock[], bottomItems: MainSignBlock[]) {
@@ -41,8 +41,7 @@ export const mainSignPresets: MainSignPreset[] = [
     buildGroups: () => [
       group([
         block({ type: 'arrow', system: 'shanghai', dir: 'left' }),
-        block({ type: 'line-badge', system: 'shanghai', variant: 'sh-square', code: '1', cn: '1号线', en: 'Line 1', color: '#e4002b' }),
-        block({ type: 'line-badge', system: 'shanghai', variant: 'sh-square', code: '8', cn: '8号线', en: 'Line 8', color: '#0094d8' }),
+        block({ type: 'line-badge', system: 'shanghai', variant: 'sh-db-line', code: '1,8', cn: '', en: '', color: '#e4002b' }),
         block({ type: 'text', layout: '1cn-1en', cn: '换乘', en: 'Transfer', align: 'left' }),
       ], 'left'),
       group([
@@ -50,9 +49,9 @@ export const mainSignPresets: MainSignPreset[] = [
         block({ type: 'facility', symbolId: 'wheelchair', frame: 'none' }),
         block({ type: 'facility', symbolId: 'restroom', frame: 'none' }),
         block({ type: 'divider', style: 'line' }),
-        block({ type: 'exit-badge', style: 'sh-yellow', code: '1' }),
-        block({ type: 'exit-badge', style: 'sh-yellow', code: '2' }),
-        block({ type: 'text', layout: '1cn-1en', cn: '出口', en: 'Exit', align: 'right' }),
+        block({ type: 'exit-badge', style: 'sh-db-exit', code: '1,3-5' }),
+        block({ type: 'divider', style: 'line' }),
+        block({ type: 'text', layout: '2cn-2en', cn: '南京西路', cn2: '西藏中路', en: 'West Nanjing Road', en2: 'Middle Xizang Road', align: 'left' }),
         block({ type: 'arrow', system: 'shanghai', dir: 'right' }),
       ], 'right'),
     ],
@@ -63,8 +62,7 @@ export const mainSignPresets: MainSignPreset[] = [
     buildGroups: () => [
       group([
         block({ type: 'arrow', system: 'shanghai', dir: 'up' }),
-        block({ type: 'line-badge', system: 'shanghai', variant: 'sh-square', code: '2', cn: '2号线', en: 'Line 2', color: '#97d700' }),
-        block({ type: 'line-badge', system: 'shanghai', variant: 'sh-square', code: '14', cn: '14号线', en: 'Line 14', color: '#626034' }),
+        block({ type: 'line-badge', system: 'shanghai', variant: 'sh-db-line', code: '2,14', cn: '', en: '', color: '#97d700' }),
         block({ type: 'text', layout: '1cn-1en', cn: '换乘通道', en: 'Transfer Passage', align: 'left' }),
       ], 'left'),
       group([
@@ -75,15 +73,14 @@ export const mainSignPresets: MainSignPreset[] = [
   },
   {
     id: 'ms-sh-hq-2x8', name: '虹桥枢纽 · 双层综合导向 (双层8倍)', system: 'shanghai', category: '双层综合导向',
-    sizePreset: '2x8', themeMode: 'dark-gray', topRibbonColor: '#1d78aa',
+    sizePreset: '2x8', themeMode: 'dark-gray', topRibbonColor: '#727171',
     buildGroups: () => [
       group([
         block({ type: 'arrow', system: 'shanghai', dir: 'up' }),
         block({
           type: 'vertical-split', ratio: 'equal', topAlign: 'left', bottomAlign: 'left',
           topItems: [
-            block({ type: 'line-badge', system: 'shanghai', variant: 'sh-square', code: '2', cn: '2号线', en: 'Line 2', color: '#97d700' }),
-            block({ type: 'line-badge', system: 'shanghai', variant: 'sh-square', code: '10', cn: '10号线', en: 'Line 10', color: '#c1a7e2' }),
+            block({ type: 'line-badge', system: 'shanghai', variant: 'sh-db-line', code: '2,10', cn: '', en: '', color: '#97d700' }),
             block({ type: 'text', layout: '1cn-1en', cn: '地铁乘车', en: 'Metro', align: 'left' }),
           ],
           bottomItems: [
@@ -100,10 +97,9 @@ export const mainSignPresets: MainSignPreset[] = [
     sizePreset: '1x6', themeMode: 'dark-gray', topRibbonColor: '#ffd100',
     buildGroups: () => [
       group([
-        block({ type: 'exit-badge', style: 'sh-yellow', code: '6' }),
-        block({ type: 'text', layout: '1cn-1en', cn: '上海博物馆 · 人民公园', en: 'Shanghai Museum · People’s Park', align: 'left' }),
-      ], 'left'),
-      group([
+        block({ type: 'exit-badge', style: 'sh-db-exit', code: '6' }),
+        block({ type: 'divider', style: 'line' }),
+        block({ type: 'text', layout: '2cn-2en', cn: '人民大道', cn2: '黄陂北路', en: 'People’s Avenue', en2: 'North Huangpi Road', align: 'left' }),
         block({ type: 'facility', symbolId: 'elevator', frame: 'none' }),
         block({ type: 'arrow', system: 'shanghai', dir: 'right' }),
       ], 'right'),
@@ -129,18 +125,26 @@ export const mainSignPresets: MainSignPreset[] = [
     ],
   },
   {
-    id: 'ms-mtr-exit-8x', name: '中環 · 出口與機場快綫大堂吊牌 (8倍)', system: 'mtr', category: '出入口导向',
+    id: 'ms-mtr-exit-8x', name: '何文田 · A 出口地標燈箱 (8倍)', system: 'mtr', category: '出入口导向',
     sizePreset: '1x8', themeMode: 'dark-blue', topRibbonColor: '#00888a',
     buildGroups: () => [
       group([
-        block({ type: 'exit-badge', style: 'mtr-yellow', code: 'B1' }),
-        block({ type: 'text', layout: '1cn-1en', cn: '德輔道中 · 置地廣場', en: 'Des Voeux Rd Central · Landmark', align: 'left' }),
+        block({ type: 'exit-badge', style: 'mtr-yellow', code: 'A' }),
+        block({ type: 'text', layout: '1cn-1en', cn: '何文田邨/愛民邨/朗賢峯', en: 'Ho Man Tin Estate/Oi Man Estate/ONMANTIN', align: 'left' }),
       ], 'left'),
       group([
-        block({ type: 'facility', symbolId: 'departures', frame: 'color-square', bgColor: '#00888a' }),
-        block({ type: 'facility', symbolId: 'wheelchair', frame: 'none' }),
+        facility('mtr-accessible-toilet'),
         block({ type: 'arrow', system: 'mtr', dir: 'right' }),
       ], 'right'),
+    ],
+  },
+  {
+    id: 'ms-mtr-hom-split', name: '何文田 · A3 / A4 分流出口燈箱', system: 'mtr', category: '出入口导向',
+    sizePreset: '1x10', themeMode: 'dark-blue',
+    buildGroups: () => [
+      group([way('mtr', 'left'), block({ type: 'exit-badge', style: 'mtr-yellow', code: 'A3' }),
+        label('何文田邨/愛民邨', 'Ho Man Tin Estate/Oi Man Estate')]),
+      group([block({ type: 'exit-badge', style: 'mtr-yellow', code: 'A4' }), label('朗賢峯', 'ONMANTIN'), way('mtr', 'right')], 'right'),
     ],
   },
   {
@@ -170,10 +174,10 @@ export const mainSignPresets: MainSignPreset[] = [
     sizePreset: '1x10', themeMode: 'dark-gray', topRibbonColor: '#008c3c',
     buildGroups: () => [
       group([
-        block({ type: 'line-badge', system: 'jr', variant: 'jr-code', code: 'JY', cn: '1·2', en: '', color: '#9acd32' }),
+        lineBadge('jr', 'JY', '01', 'TYO'),
         block({ type: 'text', layout: 'ruby', cn: '山手線', ruby: 'やまのてせん', en: 'Yamanote Line', align: 'left' }),
         block({ type: 'divider', style: 'line' }),
-        block({ type: 'line-badge', system: 'jr', variant: 'jr-code', code: 'JC', cn: '3·4', en: '', color: '#f15a22' }),
+        block({ type: 'line-badge', system: 'jr', variant: 'jr-code', code: 'JC', cn: '01', en: '', color: '#f15a22', threeLetter: 'TYO' }),
         block({ type: 'text', layout: 'ruby', cn: '中央線', ruby: 'ちゅうおうせん', en: 'Chūō Line', align: 'left' }),
       ], 'left'),
       group([
@@ -189,7 +193,8 @@ export const mainSignPresets: MainSignPreset[] = [
     buildGroups: () => [
       group([
         block({ type: 'arrow', system: 'jr', dir: 'left' }),
-        block({ type: 'text', layout: 'ruby', cn: '南口', ruby: 'みなみぐち', en: 'South Exit', align: 'left' }),
+        lineBadge('jr', 'JY', '17', 'SJK'),
+        twoRows([label('南口', 'South Exit')], [label('南出口', '남쪽 출구')]),
       ], 'left'),
       group([
         block({ type: 'facility', symbolId: 'bus', frame: 'square' }),
@@ -261,8 +266,8 @@ export const mainSignPresets: MainSignPreset[] = [
   },
   {
     id: 'ms-sh-longyang-maglev', name: '龙阳路 · 磁浮换乘枢纽', system: 'shanghai', category: '机场与铁路',
-    sizePreset: '1x10', themeMode: 'dark-gray', topRibbonColor: '#008b9a',
-    buildGroups: () => [group([way('shanghai', 'left'), facility('sh-maglev'), label('磁浮列车', 'Maglev to Pudong Airport'), walk('3', '180')]),
+    sizePreset: '1x10', themeMode: 'dark-gray', topRibbonColor: '#00687f',
+    buildGroups: () => [group([way('shanghai', 'left'), facility('sh-maglev'), lineBadge('shanghai', '磁浮'), label('往浦东机场', 'To Pudong Airport'), walk('3', '180')]),
       group([lineBadge('shanghai', '16'), lineBadge('shanghai', '18'), way('shanghai', 'right')], 'right')],
   },
   {
@@ -277,16 +282,16 @@ export const mainSignPresets: MainSignPreset[] = [
     id: 'ms-sh-jingan-white', name: '静安寺 · 白底综合导向', system: 'shanghai', category: '单层综合导向',
     sizePreset: '1x10', themeMode: 'light-gray', topRibbonColor: '#97d700',
     buildGroups: () => [group([way('shanghai', 'left'), lineBadge('shanghai', '7'), lineBadge('shanghai', '14'), label('换乘', 'Transfer')]),
-      group([block({ type: 'exit-badge', style: 'sh-yellow', code: '1' }), label('静安寺', 'Jing’an Temple'), facility('sh-bus-hub'), way('shanghai', 'right')], 'right')],
+      group([block({ type: 'exit-badge', style: 'sh-db-exit', code: '1' }), label('静安寺', 'Jing’an Temple'), facility('sh-bus-hub'), way('shanghai', 'right')], 'right')],
   },
   {
     id: 'ms-sh-south-railway', name: '上海南站 · 铁路换乘', system: 'shanghai', category: '机场与铁路',
-    sizePreset: '1x8', themeMode: 'dark-gray', topRibbonColor: '#6b4226',
-    buildGroups: () => [group([way('shanghai', 'up'), facility('sh-suburban-rail'), label('金山铁路', 'Jinshan Railway'), facility('sh-out-transfer'), walk('5', '350')], 'center')],
+    sizePreset: '1x8', themeMode: 'dark-gray', topRibbonColor: '#727171',
+    buildGroups: () => [group([way('shanghai', 'up'), facility('sh-suburban-rail'), lineBadge('shanghai', '金山'), facility('sh-out-transfer'), walk('5', '350')], 'center')],
   },
   {
     id: 'ms-sh-pudong-airport', name: '浦东1号2号航站楼 · 市域机场线', system: 'shanghai', category: '机场与铁路',
-    sizePreset: '1x10', themeMode: 'light-gray', topRibbonColor: '#1d78aa',
+    sizePreset: '1x10', themeMode: 'dark-gray',
     buildGroups: () => [group([way('shanghai', 'left'), lineBadge('shanghai', '市域机场'), label('往虹桥2号航站楼', 'To Hongqiao Airport T2')]),
       group([facility('sh-ticket-machine'), facility('sh-service-center'), way('shanghai', 'right')], 'right')],
   },
@@ -367,15 +372,18 @@ export function buildMainSignFromStation(station: StationPresetRecord): MainSign
   doc.sizePreset = '1x10'
   doc.faces[0].topRibbonColor = primary.color
 
-  const variant = station.system === 'shanghai' ? 'sh-square'
+  const variant = station.system === 'shanghai' ? 'sh-db-line'
     : station.system === 'mtr' ? 'mtr-pill'
     : station.system === 'jr' ? 'jr-code' : 'bj-classic'
-  const exitStyle = station.system === 'shanghai' ? 'sh-yellow'
+  const exitStyle = station.system === 'shanghai' ? 'sh-db-exit'
     : station.system === 'mtr' ? 'mtr-yellow'
     : station.system === 'jr' ? 'jr-yellow' : 'bj-box'
 
   const leftItems = [
     block({ type: 'arrow', system: station.system, dir: 'left' }),
+    ...(station.system === 'jr' && station.threeLetterCode
+      ? [lineBadge('jr', station.stationCodePrefix ?? primary.code, station.stationCodeNum ?? '01', station.threeLetterCode)]
+      : []),
     ...station.transfers.slice(0, 2).map((code) => {
       const line = findLine(station.system, code)
       return block({
@@ -396,8 +404,9 @@ export function buildMainSignFromStation(station: StationPresetRecord): MainSign
     block({ type: 'facility', symbolId: 'elevator', frame: 'none' }),
     block({ type: 'facility', symbolId: 'wheelchair', frame: 'none' }),
     block({ type: 'divider', style: 'line' }),
-    ...station.exits.slice(0, 2).map((code) => block({ type: 'exit-badge', style: exitStyle, code })),
-    block({ type: 'text', layout: '1cn-1en', cn: '出口', en: 'Exit', align: 'right' }),
+    ...(station.system === 'shanghai'
+      ? (station.exits.length ? [block({ type: 'exit-badge', style: exitStyle, code: station.exits.slice(0, 2).join(',') })] : [])
+      : [...station.exits.slice(0, 2).map((code) => block({ type: 'exit-badge', style: exitStyle, code })), label('出口', 'Exit')]),
     block({ type: 'arrow', system: station.system, dir: 'right' }),
   ]
 

@@ -33,6 +33,11 @@ export const C = {
   brown: '#6b4226',
   navy: '#00204a',
   gray: '#24272c',
+  shDark: '#231f20',
+  shYellow: '#f8b62d',
+  shOutside: '#004ea2',
+  shSuburban: '#727171',
+  shMark: '#e60012',
   darkJR: '#191a1e',
   greenJR: '#008c3c',
   yellowJR: '#f7d117',
@@ -81,13 +86,15 @@ export const icon = (symbol: string, x: number, y: number, size: number, color =
 export const shanghaiLineBadge = (id: string, line: string, x: number, y: number, detailed = false) => {
   const clean = line.trim()
   const bg = Object.hasOwn(shanghaiColors, clean) ? shanghaiColors[clean] : C.blue
-  const fg = ['2', '3', '15', '18'].includes(clean) ? C.black : C.white
+  const fg = linesBySystem('shanghai').find(({ code }) => code === clean)?.darkText ? C.black : C.white
   const isNumeric = /^\d+$/.test(clean)
   if (detailed && isNumeric) {
     return badge(id, 'sh-line-block', clean, x, y, 78, 76, bg, fg, '号线')
   }
   return badge(id, 'metro-line', clean, x, y, clean.length > 2 ? 128 : 68, 64, bg, fg)
 }
+
+export const shLineBoxRatio = (number: string) => number.length === 1 ? 0.85 : 1
 
 export function parseLines(raw: string, limit = 5) {
   return raw.split(/[,，/\s]+/).map((item) => item.trim()).filter(Boolean).slice(0, limit)

@@ -1,3 +1,4 @@
+import { JrStationCode } from '../studio/components/JrStationCode'
 import { useId, type Ref } from 'react'
 import { fontFamily, mtrLatin } from '../assets/fonts'
 import { pictogramsById } from '../assets/pictograms'
@@ -252,6 +253,11 @@ function BadgeLayer({ node, doc, uid }: { node: NodeOf<'badge'>; doc: SignDocume
 
   // 5. JR East Authentic Station Number Code (thick colored outer frame, crisp white interior, black JY + big 01)
   if (kind === 'jr-station-code') {
+    if (node.threeLetter?.trim()) {
+      const size = Math.min(w, h / 1.24)
+      return <JrStationCode x={(w - size) / 2} y={(h - size * 1.24) / 2} size={size}
+        prefix={label} number={detail || '01'} color={accent ?? '#008c3c'} threeLetter={node.threeLetter} />
+    }
     const frameW = Math.min(w, h) * 0.115
     const r = Math.min(w, h) * 0.14
     const codeText = label

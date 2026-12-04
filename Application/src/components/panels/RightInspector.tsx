@@ -300,6 +300,8 @@ export function RightInspector({ doc, selection, fonts, notify }: InspectorProps
             </label>
             <TextField label="主文本 / 编号" value={node.label} onChange={(label) => patch({ label })} />
             <TextField label="辅助文本 (如 国家高速 / 号线 / 01)" value={node.detail ?? ''} onChange={(detail) => patch({ detail })} />
+            {node.kind === 'jr-station-code' && <TextField label="三字母站码" value={node.threeLetter ?? ''}
+              onChange={(threeLetter) => patch({ threeLetter: threeLetter.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3) })} />}
             <div className="fields-grid">
               <ColorPickerPopover label="背景颜色" value={node.background} onChange={(background) => patch({ background })} />
               <ColorPickerPopover label="顶条 / 强调色" value={node.accent ?? '#d6000f'} onChange={(accent) => patch({ accent })} />

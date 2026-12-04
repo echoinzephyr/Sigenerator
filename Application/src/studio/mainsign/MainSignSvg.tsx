@@ -6,14 +6,17 @@ import { resolveArrowGeometry } from '../../standards/arrows'
 import {
   jrTrainTypes, signThemeLabels, type MainSignBlock, type MainSignDoc, type MainSignFace, type SignThemeMode, type TransitSystem,
 } from '../types/studio'
-import { computeFaceLayout, measureBlockWidth, textWidthEstimate, transferWalkLabel } from './layoutEngine'
+import { C, shLineBoxRatio } from '../../standards/helpers'
+import { findLine } from '../data/stationDatabase'
+import { JrStationCode } from '../components/JrStationCode'
+import { computeFaceLayout, measureBlockWidth, shExitMetrics, shLineBadgeMetrics, textWidthEstimate, transferWalkLabel } from './layoutEngine'
 
 function systemToStandard(system: TransitSystem) {
   return system === 'shanghai' ? 'shanghai-metro' : system === 'beijing' ? 'shanghai-metro' : system
 }
 
 export function BlockSvg({
-  item, width, height, fg, subFg, dividerColor, system, pixel = false,
+  item, width, height, fg, subFg, dividerColor, system, pixel = false, shExitInk,
 }: {
   item: MainSignBlock
   width: number
@@ -23,6 +26,7 @@ export function BlockSvg({
   dividerColor: string
   system: TransitSystem
   pixel?: boolean
+  shExitInk?: string
 }) {
   const k = item.kind
   const std = systemToStandard(system)
@@ -33,11 +37,11 @@ export function BlockSvg({
     case 'arrow': {
       const arrowStd = systemToStandard(k.system)
       const { d, rotate } = resolveArrowGeometry(pixel ? 'minecraft' : arrowStd, k.dir)
-      const size = Math.min(width, height) * 0.86
+      const size = k.system === 'shanghai' && !pixel ? Math.min(width, height * 0.82) : Math.min(width, height) * 0.86
       const ox = (width - size) / 2
       const oy = (height - size) / 2
       return <g transform={`translate(${ox} ${oy}) scale(${size / 100})`}>
-        <path fill={fg} transform={rotate === undefined ? undefined : `rotate(${rotate} 50 50)`} d={d} />
+        <path fill={shExitInk ?? fg} transform={rotate === undefined ? undefined : `rotate(${rotate} 50 50)`} d={d} />
       </g>
     }
 
@@ -64,6 +68,17 @@ export function BlockSvg({
       const w = Math.min(width, Math.max(h * 0.88, width * 0.94))
       const ox = (width - w) / 2
       const oy = (height - h) / 2
+      if (k.style === 'sh-db-exit') {
+        const a = height * 0.82
+        const metrics = shExitMetrics(k.code, a)
+        const scale = Math.min(1, width / metrics.width)
+        const color = shExitInk ?? C.shYellow
+        return <g transform={`translate(0 ${(height - a * scale) / 2}) scale(${scale})`} fill={color}>
+          <text x={0} y={a * 0.98} fontFamily="Arial, sans-serif" fontSize={a * 1.32}>{k.code}</text>
+          <text x={metrics.labelX} y={a * 0.62} fontFamily={font} fontSize={a * 0.57}>出口</text>
+          <text x={metrics.labelX} y={a} fontFamily="Arial, sans-serif" fontSize={a * 0.23}>EXIT</text>
+        </g>
+      }
       if (k.style === 'sh-yellow') {
         const numSize = Math.min(h * 0.62, (w * 0.82) / Math.max(1, k.code.length * 0.6))
         return <g transform={`translate(${ox} ${oy})`} fontFamily={font} fontWeight={800} textAnchor="middle">
@@ -110,6 +125,44 @@ export function BlockSvg({
       const oy = (height - h) / 2
       const autoText = contrastOutline(k.color) === '#151515' ? '#171717' : '#ffffff'
       const ink = k.textMode === 'light' ? '#ffffff' : k.textMode === 'dark' ? '#171717' : autoText
+
+      if (k.variant === 'jr-code' && k.threeLetter?.trim()) {
+        const size = Math.min(w, h / 1.24)
+        return <JrStationCode x={(width - size) / 2} y={(height - size * 1.24) / 2}
+          size={size} prefix={k.code} number={k.cn || '01'} color={k.color} threeLetter={k.threeLetter} />
+      }
+
+      if (k.variant === 'sh-db-line') {
+        const a = height * 0.82
+        const metrics = shLineBadgeMetrics(k, a)
+        const scale = Math.min(1, width / metrics.width)
+        const route = findLine('shanghai', k.code)
+        let x = 0
+        return <g transform={`translate(0 ${(height - a * scale) / 2}) scale(${scale})`} fontFamily={font} fill={fg}>
+          {metrics.numbers.map((number, index) => {
+            const boxWidth = a * shLineBoxRatio(number)
+            const line = findLine('shanghai', number)
+            const color = index && line.code === number ? line.color : k.color
+            const numberInk = k.textMode && k.textMode !== 'auto' ? ink :
+              line.code === number && line.color === color ? (line.darkText ? C.black : C.white) :
+              contrastOutline(color) === '#151515' ? C.black : C.white
+            const square = <g key={index} transform={`translate(${x} 0)`}>
+              <rect width={boxWidth} height={a} fill={color} />
+              <text x={boxWidth / 2} y={a * 0.815} fill={numberInk} textAnchor="middle"
+                fontFamily="Arial, sans-serif" fontSize={a * 0.9}>{number}</text>
+            </g>
+            x += boxWidth + a * 0.15
+            return square
+          })}
+          {!metrics.numbers.length && <path d={`M${a * 0.07} 0v${a}`} stroke={fg} strokeWidth={a * 0.015} />}
+          {k.code === route.code && route.accent && <>
+            <path d={`M${a * 0.09} 0v${a / 2}`} stroke={route.color} strokeWidth={a * 0.08} />
+            <path d={`M${a * 0.09} ${a / 2}v${a / 2}`} stroke={route.accent} strokeWidth={a * 0.08} />
+          </>}
+          <text x={metrics.labelX} y={a * 0.63} fontSize={a * 0.57}>{metrics.cn}</text>
+          {metrics.en && <text x={metrics.labelX} y={a} fontFamily="Arial, sans-serif" fontSize={a * 0.23}>{metrics.en}</text>}
+        </g>
+      }
 
       if (k.variant === 'jr-code') {
         const fw = Math.max(4, Math.min(w, h) * 0.12)
@@ -177,6 +230,20 @@ export function BlockSvg({
         return Math.min(base, maxW / Math.max(0.5, units))
       }
 
+      if (shExitInk && (k.layout === '1cn-1en' || k.layout === '2cn-2en')) {
+        const a = height * 0.82
+        const rows = [[k.cn, k.en], ...(k.layout === '2cn-2en' ? [[k.cn2 ?? '', k.en2 ?? '']] : [])]
+        return <g fontFamily={font} textAnchor={anchor} fill={shExitInk}>
+          {rows.map(([cn, en], i) => {
+            const y = rows.length === 1 ? height * 0.27 : height * 0.09 + i * a * 0.53
+            return <g key={i}>
+              <text x={tx} y={y + a * 0.285} fontSize={fitSize(cn, a * 0.285)}>{cn}</text>
+              <text x={tx} y={y + a * 0.45} fontFamily="Arial, sans-serif" fontSize={fitSize(en, a * 0.115, false)}>{en}</text>
+            </g>
+          })}
+        </g>
+      }
+
       if (k.layout === '2cn-2en') {
         const sCn = fitSize(k.cn, height * 0.27)
         const sCn2 = fitSize(k.cn2 ?? '', height * 0.27)
@@ -225,7 +292,7 @@ export function BlockSvg({
 
     case 'divider':
       if (k.style === 'line') {
-        return <line x1={width / 2} x2={width / 2} y1={height * 0.1} y2={height * 0.9} stroke={dividerColor} strokeWidth={Math.max(2, height * 0.02)} />
+        return <line x1={width / 2} x2={width / 2} y1={height * 0.1} y2={height * 0.9} stroke={shExitInk ?? dividerColor} strokeWidth={Math.max(2, height * 0.02)} />
       }
       return null
 
@@ -340,6 +407,9 @@ export function MainSignSvg({
   const theme = signThemeLabels[doc.themeMode as SignThemeMode] ?? signThemeLabels['dark-gray']
   const layout = computeFaceLayout(face, doc.sizePreset)
   const pixel = Boolean(doc.mcPixelMode)
+  const exitGroups = new Set(face.groups.filter(({ items }) =>
+    items.some(({ kind }) => kind.type === 'exit-badge' && kind.style === 'sh-db-exit')).map(({ id }) => id))
+  const exitInk = contrastOutline(theme.bg) === '#151515' ? C.shDark : C.shYellow
 
   // Compute exact x position of the blue drop-insertion guide bar
   let dropGuideX: number | null = null
@@ -382,7 +452,8 @@ export function MainSignSvg({
       const isDragging = draggingBlockId === pb.block.id
       return <g key={pb.block.id} transform={`translate(${pb.x} ${pb.y})`} opacity={isDragging ? 0.42 : 1}>
         <BlockSvg item={pb.block} width={pb.width} height={pb.height}
-          fg={theme.fg} subFg={theme.sub} dividerColor={theme.divider} system={doc.system} pixel={pixel} />
+          fg={theme.fg} subFg={theme.sub} dividerColor={theme.divider} system={doc.system} pixel={pixel}
+          shExitInk={exitGroups.has(pb.groupId) ? exitInk : undefined} />
         {(onSelectBlock || onBlockPointerDown) && <rect width={pb.width} height={pb.height} rx={4}
           fill="transparent"
           stroke={selected ? '#3b82f6' : 'transparent'}

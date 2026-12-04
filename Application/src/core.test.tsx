@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { fontFamily } from './assets/fonts'
-import { findPictograms, pictograms, pictogramsById, systemFeaturedPictograms, transitPictograms } from './assets/pictograms'
+import { fontFamily, mtrLatin } from './assets/fonts'
+import { findPictograms, getPictogramTier, pictograms, pictogramsById, systemFeaturedPictograms, transitPictograms } from './assets/pictograms'
+import { PictogramGroups } from './components/ui/PictogramGroups'
 import { SignSvgRenderer } from './renderer/SignSvgRenderer'
 import { serializeSvg, sizeForExport, toSvg } from './renderer/exportEngine'
 import { resolveArrowGeometry } from './standards/arrows'
@@ -17,12 +18,12 @@ import { createDocument, documentSchema, nodeBase, resizeBlockEdge, type SceneNo
 import { parseMcText } from './utils/mcTextParser'
 import { deserializeSign, deserializeStudioDoc, serializeSign, serializeStudioDoc } from './utils/signFileFormat'
 import { findSnap, resizeBox } from './utils/snapEngine'
-import { linesBySystem, stationDatabase } from './studio/data/stationDatabase'
+import { findLine, jrThreeLetterCodes, linesBySystem, stationDatabase } from './studio/data/stationDatabase'
 import { GbSignSvg } from './studio/gbsign/GbSignSvg'
 import { findGbSigns, gbCatalog, gbServiceFacilities } from './studio/gbsign/gbCatalog'
 import { buildGbSignScene, getGbSignDimensions } from './studio/gbsign/gbLayout'
 import { useStudio } from './studio/store/studioStore'
-import { MainSignSvg } from './studio/mainsign/MainSignSvg'
+import { BlockSvg, MainSignSvg } from './studio/mainsign/MainSignSvg'
 import {
   computeFaceLayout, insertBlockAtFlatIndex, moveBlockInFace, moveBlockToFlatIndex,
   setGroupAlignInFace, toggleDividerBetween,
@@ -46,7 +47,7 @@ const pathArities: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4
 
 describe('导视模板与 SVG', () => {
   it('为五大体系构建可保存和渲染的模板', () => {
-    expect(templates).toHaveLength(100)
+    expect(templates).toHaveLength(111)
     for (const template of templates) {
       const doc = instantiateTemplate(template)
       expect(documentSchema.safeParse(doc).success, template.id).toBe(true)
@@ -185,8 +186,8 @@ describe('画布几何', () => {
 })
 
 describe('v2.1 图形资产与五大标准精修', () => {
-  it('内置 208 枚实心剪影 SVG 象形符号，并为三系各提供 14 枚专属图标', () => {
-    expect(pictograms).toHaveLength(208)
+  it('全部象形符号使用合法的实心剪影路径，三系专属图标均可检索', () => {
+    expect(pictograms).toHaveLength(247)
     const ids = new Set(pictograms.map((p) => p.id))
     expect(ids.size).toBe(pictograms.length)
     for (const item of pictograms) {
@@ -212,11 +213,11 @@ describe('v2.1 图形资产与五大标准精修', () => {
         }
       }
     }
-    expect(transitPictograms).toHaveLength(42)
-    for (const system of ['shanghai', 'mtr', 'jr'] as const) {
+    expect(transitPictograms).toHaveLength(81)
+    for (const [system, count] of [['shanghai', 21], ['mtr', 14], ['jr', 46]] as const) {
       const featured = systemFeaturedPictograms[system]
-      expect(featured).toHaveLength(14)
-      expect(new Set(featured).size).toBe(14)
+      expect(featured).toHaveLength(count)
+      expect(new Set(featured).size).toBe(count)
       expect(featured.every((id) => transitPictograms.some((glyph) => glyph.id === id))).toBe(true)
     }
     expect(findPictograms('mtr airport').map(({ id }) => id)).toEqual(['mtr-airport-express'])
@@ -244,8 +245,8 @@ describe('v2.1 图形资产与五大标准精修', () => {
   })
 
   it('保留五类模板并合法渲染各标准的关键子变体', () => {
-    expect(templatesById.size).toBe(100)
-    for (const [standard, count] of [['gb5768', 50], ['shanghai-metro', 16], ['mtr', 14], ['jr', 12], ['minecraft', 8]] as const) {
+    expect(templatesById.size).toBe(111)
+    for (const [standard, count] of [['gb5768', 50], ['shanghai-metro', 23], ['mtr', 16], ['jr', 14], ['minecraft', 8]] as const) {
       expect(templates.filter((t) => t.standard === standard)).toHaveLength(count)
     }
     expect(templates.every((t) => Boolean(t.category))).toBe(true)
@@ -274,7 +275,10 @@ describe('v2.1 图形资产与五大标准精修', () => {
 
     // Verify vertical signs (JR pillar & GB vertical street sign) & editable place/altitude signs
     const pillar = instantiateTemplate(templates.find((t) => t.id === 'jr-pillar')!)
-    expect(renderToStaticMarkup(<SignSvgRenderer doc={pillar} />)).toContain('新')
+    expect(renderToStaticMarkup(<SignSvgRenderer doc={pillar} />)).toContain('>は</text>')
+    setTemplateParameter(pillar, 'title', '新宿')
+    setTemplateParameter(pillar, 'ruby', '')
+    expect(renderToStaticMarkup(<SignSvgRenderer doc={pillar} />)).toContain('>新</text>')
     const vStreet = instantiateTemplate(templates.find((t) => t.id === 'gb-street-vertical')!)
     setTemplateParameter(vStreet, 'title', '长安街')
     expect(renderToStaticMarkup(<SignSvgRenderer doc={vStreet} />)).toContain('长')
@@ -393,7 +397,7 @@ describe('GB 5768.2—2022', () => {
     }
   }, 20000)
 
-  it('为全部 208 枚符号输出实心 SVG 路径', () => {
+  it('为全部符号输出实心 SVG 路径', () => {
     const doc = createDocument('符号', 'gb5768')
     doc.nodes = pictograms.map((item, index) => ({
       ...nodeBase(item.name, { x: (index % 16) * 50, y: Math.floor(index / 16) * 50, width: 50, height: 50 }, item.id),
@@ -492,8 +496,8 @@ describe('v3.0 Sign Studio 四大设计器核心引擎', () => {
     expect(layout.blocks).toHaveLength(4)
     expect(layout.dividers).toHaveLength(3)
 
-    expect(mainSignPresets).toHaveLength(27)
-    expect(new Set(mainSignPresets.map(({ id }) => id)).size).toBe(27)
+    expect(mainSignPresets).toHaveLength(28)
+    expect(new Set(mainSignPresets.map(({ id }) => id)).size).toBe(mainSignPresets.length)
     for (const preset of mainSignPresets) {
       const pDoc = instantiateMainSignPreset(preset)
       pDoc.dualFace = true
@@ -576,14 +580,14 @@ describe('v3.0 Sign Studio 四大设计器核心引擎', () => {
 
   it('导入 40 座车站、完整线路库、JR 都区标记与港铁车站色', () => {
     const sh = linesBySystem('shanghai')
-    expect(sh.map(({ code }) => code)).toEqual([...Array.from({ length: 18 }, (_, i) => String(i + 1)), '浦江', '磁浮', '市域机场', '金山'])
-    expect(sh.slice(-4).map(({ color }) => color)).toEqual(['#999999', '#008b9a', '#1d78aa', '#6b4226'])
+    expect(sh.map(({ code }) => code)).toEqual([...Array.from({ length: 23 }, (_, i) => String(i + 1)), '浦江', '磁浮', '市域机场', '南汇', '金山'])
+    expect(sh.slice(-5).map(({ color }) => color)).toEqual(['#9fa0a0', '#00687f', '#727171', '#727171', '#727171'])
     for (const line of sh) expect(shanghaiColors[line.code]).toBe(line.color)
     const mtr = linesBySystem('mtr')
     expect(mtr.map(({ code }) => code)).toEqual(['ISL', 'TWL', 'KTL', 'SIL', 'TKL', 'TCL', 'DRL', 'AEL', 'EAL', 'TML'])
     for (const line of mtr) expect(mtrColors[line.cn]).toBe(line.color)
     const jr = linesBySystem('jr')
-    expect(jr.map(({ code }) => code)).toEqual(['JY', 'JC', 'JB', 'JK', 'JT', 'JU', 'JS', 'JA', 'JO', 'JE', 'JH', 'JN', 'JJ', 'JL', 'JM', 'JR'])
+    expect(jr.map(({ code }) => code)).toEqual(['JY', 'JC', 'JB', 'JK', 'JT', 'JU', 'JS', 'JA', 'JO', 'JE', 'JI', 'JH', 'JN', 'JJ', 'JL', 'JM', 'JR'])
     for (const line of jr) expect(jrColors[line.cn]).toBe(line.color)
 
     expect(stationDatabase).toHaveLength(40)
@@ -679,5 +683,167 @@ describe('偏好设置、动态强调色与字体系统', () => {
 
     useSettings.getState().reset()
     expect(useSettings.getState().settings.signFontOverrides).toEqual({})
+  })
+})
+
+
+describe('官方轨道交通导视校准', () => {
+  const parseSvg = (markup: string) => new DOMParser().parseFromString(markup, 'image/svg+xml')
+  const textWith = (svg: Document, content: string) =>
+    [...svg.querySelectorAll('text')].find((node) => node.textContent === content)
+
+  it('保留全部旧图标 ID，标注规范出处，并在检索时展开非规范符号', () => {
+    const legacyIds = `
+      subway high-speed-rail rail tram bus brt taxi departures arrivals ferry coach parking bicycle ride-hail
+      elevator escalator-up escalator-down stairs restroom men women accessible-restroom baby-care tickets
+      gate information lockers waiting-room drinking-water wifi transfer exit entrance emergency-exit
+      platform-doors footbridge underpass crosswalk screening baggage-drop wheelchair tactile-paving
+      hearing-loop priority-parent priority-senior stroller ramp braille no-smoking no-food no-camera
+      no-entry no-pets no-leaning watch-step mind-gap pinch electrical extinguisher aed cctv emergency-phone
+      shop help viewpoint directions first-aid announcement lighting facility gb-expressway-icon gb-fuel
+      gb-ev-charge gb-restaurant gb-repair gb-scenic gb-hotel gb-crossroad gb-t-junction gb-sharp-left
+      gb-sharp-right gb-winding gb-traffic-light gb-roadwork gb-horn gb-steep-slope gb-indoor-parking
+      gb-bus-bay gb-tunnel gb-car-wash gb-emergency-bay gb-slippery gb-falling-rocks gb-crosswind gb-railway
+      gb-two-way gb-narrow-road gb-bump gb-children gb-animals gb-roundabout-warn gb-hospital gb-camping
+      gb-hiking gb-reverse-left gb-reverse-right gb-y-junction gb-uphill gb-downhill gb-narrow-left
+      gb-narrow-right gb-narrow-bridge gb-hump-bridge gb-speed-hump gb-dip gb-ford gb-village gb-embankment
+      gb-ferry gb-cliff-road gb-livestock gb-e-bike gb-merge-left gb-merge-right gb-queue gb-runaway gb-crash
+      gb-car-side gb-truck-side gb-dangerous-truck gb-tricycle gb-motorcycle gb-cart gb-walking gb-tractor
+      gb-no-overtake gb-yield-arrows gb-width-arrows gb-axle gb-checkpoint gb-trailer gb-handcart
+      gb-priority-road gb-priority-arrows gb-hov gb-reversible-lane gb-headlights gb-dead-end
+      gb-runaway-checks gb-cng gb-hydrogen gb-weighing gb-toll-canopy gb-nursery gb-chevron gb-rescue
+      gb-cable-car gb-swimming gb-boating gb-skiing gb-fishing gb-horse-riding gb-golf gb-campfire
+      gb-seatbelt gb-no-alcohol sh-metro-mark sh-maglev sh-suburban-rail sh-security-check sh-qr-gate
+      sh-ticket-machine sh-service-center sh-strong-cool sh-weak-cool sh-boarding-ramp sh-out-transfer
+      sh-no-leaning sh-nursing-room sh-bus-hub mtr-mark mtr-airport-express mtr-intown-checkin mtr-octopus
+      mtr-first-class mtr-customer-service mtr-accessible-toilet mtr-babycare mtr-taxi mtr-minibus
+      mtr-feeder-bus mtr-boundary mtr-no-food mtr-no-smoking jr-ticket-gate jr-fare-adjustment
+      jr-midori-madoguchi jr-reserved-machine jr-ic-card jr-coin-locker jr-shinkansen jr-limited-express
+      jr-green-car jr-women-only jr-priority-seat jr-mild-ac jr-bus-terminal jr-taxi-stand
+    `.trim().split(/\s+/)
+    expect(legacyIds).toHaveLength(208)
+    expect(legacyIds.filter((id) => !pictogramsById.has(id))).toEqual([])
+    for (const p of pictograms) {
+      if (getPictogramTier(p) !== 'extended') expect(p.standardRef, p.id).toMatch(/\S/)
+    }
+    for (const id of ['sh-strong-cool', 'sh-weak-cool', 'sh-qr-gate', 'sh-boarding-ramp', 'sh-out-transfer', 'ride-hail', 'brt']) {
+      const glyph = pictogramsById.get(id)!
+      expect(getPictogramTier(glyph), id).toBe('extended')
+      expect(glyph.standardRef, id).toBeUndefined()
+    }
+    expect(getPictogramTier(pictogramsById.get('sh-metro-mark')!)).toBe('official-spec')
+    expect(getPictogramTier(pictogramsById.get('jr-midori-madoguchi')!)).toBe('official-manual')
+    expect(pictograms.filter((p) => p.standardRef?.startsWith('JR東日本 歴史'))).toHaveLength(37)
+
+    const library = (query: string) => renderToStaticMarkup(<PictogramGroups icons={findPictograms(query)} query={query}
+      gridClass="icon-grid" renderTile={(p) => <span key={p.id}>{p.name}</span>} />)
+    expect(library('')).toMatch(/<details[^>]*open=""[^>]*><summary>规范标准图形符号/)
+    expect(library('')).toMatch(/<details class="pictogram-group"><summary>扩展补充图标（非规范）/)
+    expect(library('强冷')).toMatch(/<details[^>]*open=""[^>]*><summary>扩展补充图标（非规范）/)
+    expect(findPictograms('DB31/T 1104 图B.4')).toEqual(expect.arrayContaining([pictogramsById.get('sh-maglev')]))
+  })
+
+  it('使用上海色表、外置号线、黄字出口和市域线路的分隔线', () => {
+    expect(linesBySystem('shanghai').slice(18, 23).map(({ code, color, darkText }) => [code, color, Boolean(darkText)])).toEqual([
+      ['19', '#f4a57b', true], ['20', '#00a859', false], ['21', '#f5a600', true], ['22', '#562b63', false], ['23', '#9fd17b', true],
+    ])
+    expect(findLine('shanghai', '磁浮')).toMatchObject({ color: '#00687f', accent: '#c95b1c' })
+    for (const code of ['市域机场', '南汇', '金山']) expect(findLine('shanghai', code)).toMatchObject({ color: '#727171', suburban: true })
+
+    const renderBlock = (item: ReturnType<typeof block>) => parseSvg(renderToStaticMarkup(<svg xmlns="http://www.w3.org/2000/svg">
+      <BlockSvg item={item} width={650} height={100} fg="#ffffff" subFg="#ffffff" dividerColor="#ffffff" system="shanghai" />
+    </svg>))
+    const line = renderBlock(block({ type: 'line-badge', system: 'shanghai', variant: 'sh-db-line', code: '2,21', cn: '', en: '', color: '#97d700' }))
+    const [single, double] = [...line.querySelectorAll('rect')]
+    expect(Number(single.getAttribute('width')) / Number(single.getAttribute('height'))).toBeCloseTo(0.85)
+    expect(Number(double.getAttribute('width')) / Number(double.getAttribute('height'))).toBeCloseTo(1)
+    expect(Number(textWith(line, '号线')?.getAttribute('x')) / Number(double.getAttribute('height'))).toBeCloseTo(2.2)
+    expect(textWith(line, 'Line 2,21')).toBeDefined()
+
+    const exit = renderBlock(block({ type: 'exit-badge', style: 'sh-db-exit', code: '1,3-5' }))
+    expect(exit.querySelector('rect')).toBeNull()
+    for (const label of ['1,3-5', '出口', 'EXIT']) expect(textWith(exit, label)?.parentElement?.getAttribute('fill')).toBe('#f8b62d')
+    const suburban = renderBlock(block({ type: 'line-badge', variant: 'sh-db-line', ...findLine('shanghai', '南汇') }))
+    expect(suburban.querySelector('path')?.getAttribute('stroke')).toBe('#ffffff')
+    expect(textWith(suburban, '南汇线')).toBeDefined()
+    expect(textWith(suburban, 'Nanhui Line')).toBeDefined()
+  })
+
+  it('保持上海墙面信息带高度和左右方向的已通过与未通过线路区分', () => {
+    const wall = createWallSign('墙面信息带', 'shanghai')
+    const dark = parseSvg(renderToStaticMarkup(<WallSignSvg doc={wall} />))
+    expect(dark.documentElement.getAttribute('height')).toBe('250')
+    expect(dark.querySelector('rect[y="166"]')?.getAttribute('fill')).toBe('#231f20')
+    wall.darkLowerStrip = false
+    expect(parseSvg(renderToStaticMarkup(<WallSignSvg doc={wall} />)).querySelector('rect[y="166"]')?.getAttribute('fill')).toBe('#ffffff')
+
+    const station = createStationSign('运行方向', 'sh-platform')
+    const draws = () => parseSvg(renderToStaticMarkup(<StationSignSvg doc={station} />))
+    expect(draws().querySelector('path[stroke="#727171"]')?.getAttribute('d')).toBe('M64 178H480')
+    station.direction = 'left'
+    const left = draws()
+    expect(left.querySelector('path[stroke="#727171"]')?.getAttribute('d')).toBe('M896 178H480')
+    expect(left.querySelector('path[stroke="#97d700"]')?.getAttribute('d')).toBe('M480 178H64')
+    expect(left.querySelector('circle')?.getAttribute('stroke')).toBe('#231f20')
+  })
+
+  it('收录 21 个 JR 三字母码，并绘制四语站名、邻站站号和柱式站号', () => {
+    expect(Object.entries(jrThreeLetterCodes).sort()).toEqual(Object.entries({
+      東京: 'TYO', 神田: 'KND', 秋葉原: 'AKB', 上野: 'UEN', 日暮里: 'NPR', 池袋: 'IKB', 新宿: 'SJK',
+      渋谷: 'SBY', 恵比寿: 'EBS', 大崎: 'OSK', 品川: 'SGW', 浜松町: 'HMC', 新橋: 'SMB', 赤羽: 'ABN',
+      浦和: 'URW', 大宮: 'OMY', 大船: 'OFN', 戸塚: 'TTK', 横浜: 'YHM', 武蔵小杉: 'MKG', 川崎: 'KWS',
+    }).sort())
+    expect(findLine('jr', 'JI')).toMatchObject({ cn: '鶴見線', color: '#ffd400', darkText: true })
+    const shinjuku = stationDatabase.find(({ id }) => id === 'jr-sjk')!
+    const stationDoc = buildStationDocFromRecord(shinjuku)
+    const nameplate = parseSvg(renderToStaticMarkup(<StationSignSvg doc={stationDoc} />))
+    const kanji = textWith(nameplate, '新 宿')!
+    const ruby = textWith(nameplate, 'しんじゅく')!
+    expect(Number(ruby.getAttribute('y'))).toBeGreaterThan(Number(kanji.getAttribute('y')))
+    expect(Number(textWith(nameplate, '新宿')?.getAttribute('x'))).toBeGreaterThan(Number(kanji.getAttribute('x')))
+    expect(Number(textWith(nameplate, '신주쿠')?.getAttribute('y'))).toBeGreaterThan(Number(textWith(nameplate, '新宿')?.getAttribute('y')))
+    expect(textWith(nameplate, '18')?.closest('[data-jr-station-code]')?.textContent).toBe('JY18')
+
+    const main = buildMainSignFromStation(shinjuku)
+    const guide = parseSvg(renderToStaticMarkup(<MainSignSvg doc={main} />))
+    const tag = textWith(guide, 'SJK')?.closest('[data-jr-station-code]')
+    expect(tag?.querySelector('rect')?.getAttribute('fill')).toBe('#1a1818')
+    expect(tag?.querySelector('rect[stroke]')?.getAttribute('stroke')).toBe('#9acd32')
+    expect(tag?.textContent).toBe('SJKJY17')
+    expect(deserializeStudioDoc(serializeStudioDoc(main))).toEqual(main)
+    expect(deserializeStudioDoc(serializeStudioDoc(stationDoc))).toEqual(stationDoc)
+
+    const pillarDoc = buildStationDocFromRecord(stationDatabase.find(({ id }) => id === 'jr-hmc')!, undefined, 'jr-pillar')
+    const pillar = parseSvg(renderToStaticMarkup(<StationSignSvg doc={pillarDoc} />))
+    expect(pillar.querySelector('text[aria-label="はままつちょう"]')?.querySelectorAll('tspan')).toHaveLength(7)
+    expect(textWith(pillar, 'HMC')?.closest('[data-jr-station-code]')?.textContent).toBe('HMCJK23')
+    for (const label of ['Hamamatsuchō', '滨松町', '하마마츠초']) expect(textWith(pillar, label)).toBeDefined()
+    expect(resolveArrowGeometry('jr', 'up-right').d).not.toBe(resolveArrowGeometry('jr', 'up').d)
+  })
+
+  it('生成可解锁编辑的标准载体和港铁多地标灯箱，SVG 中仅包含矢量图层', () => {
+    const ids = ['sh-db-pole-external', 'sh-db-fire-rescue', 'sh-db-entrance-pos', 'sh-db-passage', 'sh-db-wall-strip', 'sh-db-exit-totem',
+      'sh-db-floor-arrow', 'jr-2016-gate-entrance', 'jr-2016-exit-guide', 'mtr-exit-split', 'mtr-accessible-guide']
+    for (const id of ids) {
+      const doc = instantiateTemplate(templatesById.get(id)!)
+      const svg = parseSvg(renderToStaticMarkup(<SignSvgRenderer doc={doc} />))
+      expect(svg.querySelector('parsererror, image, foreignObject'), id).toBeNull()
+      expect(svg.querySelector('text'), id).not.toBeNull()
+      expect(svg.querySelector('path, rect'), id).not.toBeNull()
+      expect(doc.nodes.some((node) => node.type === 'text'), id).toBe(true)
+      expect(doc.nodes.every((node) => node.type !== 'image'), id).toBe(true)
+      expect(deserializeSign(serializeSign(doc))).toEqual(doc)
+      detachTemplate(doc)
+      expect(doc.nodes.every((node) => !node.locked)).toBe(true)
+    }
+
+    const exit = instantiateTemplate(templatesById.get('mtr-exit')!)
+    expect(renderToStaticMarkup(<SignSvgRenderer doc={exit} />)).toContain('何文田邨/愛民邨/朗賢峯')
+    const split = instantiateTemplate(templatesById.get('mtr-exit-split')!)
+    const markup = renderToStaticMarkup(<SignSvgRenderer doc={split} />)
+    for (const label of ['何文田邨/愛民邨', '朗賢峯']) expect(markup).toContain(label)
+    expect(split.nodes.filter((node) => node.type === 'badge').map((node) => node.label)).toEqual(['A3', 'A4'])
+    expect(fontFamily('', 'mtr', 'modern')).toMatch(/^"MTR Song","Noto Serif TC","Songti TC"/)
+    expect(mtrLatin).toBe('"Myriad Pro","Helvetica Neue",Helvetica,Arial,sans-serif')
   })
 })

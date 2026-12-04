@@ -3,7 +3,8 @@ import {
   Shapes, Square, Trash2, Type, X,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { findPictograms, pictograms } from '../../assets/pictograms'
+import { PictogramGroups } from '../ui/PictogramGroups'
+import { findPictograms, pictograms, pictogramTitle } from '../../assets/pictograms'
 import { SignSvgRenderer } from '../../renderer/SignSvgRenderer'
 import { patterns } from '../../standards/minecraft/patterns'
 import { instantiateTemplate, templates, type Template } from '../../standards/registry'
@@ -202,15 +203,14 @@ export function LeftDrawer({ drawer, doc, selection, close, add, openTemplate, n
             {categories.map((item) => <option key={item}>{item}</option>)}
           </select>
         </div>
-        <div className="icon-grid">
-          {icons.map(({ id, name, paths }) => <button key={id} aria-label={name} title={name}
-            draggable onDragStart={(event) => drag(event, 'pictogram:' + id)} onClick={() => add('pictogram:' + id)}>
+        <PictogramGroups icons={icons} query={query} gridClass="icon-grid" renderTile={(pic) =>
+          <button key={pic.id} aria-label={pic.name} title={pictogramTitle(pic)}
+            draggable onDragStart={(event) => drag(event, 'pictogram:' + pic.id)} onClick={() => add('pictogram:' + pic.id)}>
             <svg viewBox="0 0 100 100" width="22" height="22" fill="currentColor" aria-hidden="true">
-              {paths.map((entry, idx) => <path key={idx} d={entry.d} fillRule={entry.fillRule} opacity={entry.opacity} />)}
+              {pic.paths.map((entry, idx) => <path key={idx} d={entry.d} fillRule={entry.fillRule} opacity={entry.opacity} />)}
             </svg>
-            <small>{name}</small>
-          </button>)}
-        </div>
+            <small>{pic.name}</small>
+          </button>} />
         {!icons.length && <p className="muted compact">没有匹配的符号</p>}
         <div className={'asset-drop ' + (dragging ? 'dragging' : '')}
           onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true) } }}

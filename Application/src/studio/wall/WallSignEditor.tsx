@@ -28,7 +28,7 @@ const dirs: { dir: Direction; label: string }[] = [
 const wallFacilityIds = ['elevator', 'wheelchair', 'escalator-up', 'escalator-down', 'stairs', 'restroom', 'transfer', 'ticket', 'exit', 'bus', 'taxi', 'high-speed-rail', 'departures', 'parking', 'info', 'wifi']
 
 function variantFor(sys: TransitSystem): LineBadgeVariant {
-  return sys === 'shanghai' ? 'sh-square' : sys === 'mtr' ? 'mtr-pill' : sys === 'jr' ? 'jr-code' : 'bj-classic'
+  return sys === 'shanghai' ? 'sh-db-line' : sys === 'mtr' ? 'mtr-pill' : sys === 'jr' ? 'jr-code' : 'bj-classic'
 }
 
 export function WallSignEditor({
@@ -107,7 +107,10 @@ export function WallSignEditor({
         <div className="studio-seg">
           {(['shanghai', 'mtr', 'jr', 'beijing'] as TransitSystem[]).map((sys) => (
             <button key={sys} className={doc.system === sys ? 'active' : ''}
-              onClick={() => onChange((d) => { d.system = sys })}>
+              onClick={() => onChange((d) => {
+                d.system = sys
+                if (d.spec === 'sh-db-strip' && sys !== 'shanghai') d.spec = 'short-white'
+              })}>
               {transitSystemNames[sys]}
             </button>
           ))}
@@ -117,14 +120,19 @@ export function WallSignEditor({
       <div className="studio-subbar-group">
         <span className="studio-subbar-label">版式规格</span>
         <div className="studio-seg">
-          {(['tall', 'short-white', 'short-color'] as WallSpec[]).map((sp) => (
+          {(Object.keys(wallSpecMeta) as WallSpec[]).filter((sp) => sp !== 'sh-db-strip' || doc.system === 'shanghai').map((sp) => (
             <button key={sp} className={doc.spec === sp ? 'active' : ''}
               onClick={() => onChange((d) => { d.spec = sp })}>
-              {sp === 'tall' ? '长标志牌' : sp === 'short-white' ? '短牌·白底' : '短牌·彩底'}
+              {sp === 'sh-db-strip' ? '墙面信息带' : sp === 'tall' ? '长标志牌' : sp === 'short-white' ? '短牌·白底' : '短牌·彩底'}
             </button>
           ))}
         </div>
       </div>
+
+      {doc.spec === 'sh-db-strip' && <label className="wizard-check">
+        <input type="checkbox" checked={Boolean(doc.darkLowerStrip)} onChange={(event) => onChange((d) => { d.darkLowerStrip = event.target.checked })} />
+        <span>深灰下带</span>
+      </label>}
 
       <div className="studio-subbar-group">
         <span className="studio-subbar-label">主题色</span>
@@ -210,7 +218,7 @@ export function WallSignEditor({
               {['1', '2', 'A', 'B1', '南口'].map((code) => (
                 <button key={code} className="studio-chip" onClick={() => pushItem('bottom', block({
                   type: 'exit-badge',
-                  style: code === '南口' ? 'jr-yellow' : doc.system === 'mtr' ? 'mtr-yellow' : doc.system === 'beijing' ? 'bj-box' : 'sh-yellow',
+                  style: code === '南口' ? 'jr-yellow' : doc.system === 'mtr' ? 'mtr-yellow' : doc.system === 'beijing' ? 'bj-box' : doc.system === 'shanghai' ? 'sh-db-exit' : 'sh-yellow',
                   code,
                 }))}>+ 出口 {code}</button>
               ))}
@@ -314,7 +322,18 @@ export function WallSignEditor({
     {/* 底部缩放条 */}
     <div className="studio-bottom-bar">
       <span className="mono">{specInfo.label} · {transitSystemNames[doc.system]}</span>
-      <span className="muted">点击画布上、中、下三个模块即可切换左侧专属素材栏</span>
+      {doc.spec === 'sh-db-strip' && <details className="wall-viewing-distance">
+        <summary>附录 D · 视距与字高</summary>
+        <div className="wall-viewing-distance-note">
+          <p>观察距离与最小字高（中文 / 英文）</p>
+          <ul>
+            <li>30 m · 120 / 90 mm</li><li>20 m · 80 / 60 mm</li><li>10 m · 40 / 30 mm</li>
+            <li>4–5 m · 20 / 15 mm</li><li>1–2 m · 9 / 7 mm</li>
+          </ul>
+          <p>最小图形符号高度</p>
+          <ul><li>15 m · 150 mm</li><li>15–30 m · 180 mm</li><li>30–38 m · 200 mm</li></ul>
+        </div>
+      </details>}
       <div className="studio-zoom-wrap push">
         <button aria-label="缩小" onClick={() => setZoom((z) => Math.max(30, z - 10))}><Minus size={13} /></button>
         <input type="range" min={30} max={150} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="缩放比例" />

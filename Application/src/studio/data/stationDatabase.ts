@@ -7,6 +7,8 @@ export interface TransitLineDef {
   en: string
   color: string
   darkText?: boolean
+  accent?: string
+  suburban?: boolean
 }
 
 export interface StationPresetRecord {
@@ -15,6 +17,11 @@ export interface StationPresetRecord {
   stationCn: string
   stationEn: string
   ruby?: string
+  threeLetterCode?: string
+  stationZh?: string
+  stationKo?: string
+  prevCodeNum?: string
+  nextCodeNum?: string
   stationCodePrefix?: string
   stationCodeNum?: string
   stationColor?: string
@@ -59,10 +66,16 @@ export const transitLines: TransitLineDef[] = [
   { system: 'shanghai', code: '16', cn: '16号线', en: 'Line 16', color: '#32bcae', darkText: true },
   { system: 'shanghai', code: '17', cn: '17号线', en: 'Line 17', color: '#b85a4f' },
   { system: 'shanghai', code: '18', cn: '18号线', en: 'Line 18', color: '#c4984f', darkText: true },
-  { system: 'shanghai', code: '浦江', cn: '浦江线', en: 'Pujiang Line', color: '#999999', darkText: true },
-  { system: 'shanghai', code: '磁浮', cn: '磁浮线', en: 'Maglev Line', color: '#008b9a' },
-  { system: 'shanghai', code: '市域机场', cn: '市域机场线', en: 'Airport Link', color: '#1d78aa' },
-  { system: 'shanghai', code: '金山', cn: '金山铁路', en: 'Jinshan Railway', color: '#6b4226' },
+  { system: 'shanghai', code: '19', cn: '19号线', en: 'Line 19', color: '#f4a57b', darkText: true },
+  { system: 'shanghai', code: '20', cn: '20号线', en: 'Line 20', color: '#00a859' },
+  { system: 'shanghai', code: '21', cn: '21号线', en: 'Line 21', color: '#f5a600', darkText: true },
+  { system: 'shanghai', code: '22', cn: '22号线', en: 'Line 22', color: '#562b63' },
+  { system: 'shanghai', code: '23', cn: '23号线', en: 'Line 23', color: '#9fd17b', darkText: true },
+  { system: 'shanghai', code: '浦江', cn: '浦江线', en: 'Pujiang Line', color: '#9fa0a0', darkText: true },
+  { system: 'shanghai', code: '磁浮', cn: '磁浮线', en: 'Maglev Line', color: '#00687f', accent: '#c95b1c' },
+  { system: 'shanghai', code: '市域机场', cn: '市域机场线', en: 'Airport Link', color: '#727171', suburban: true },
+  { system: 'shanghai', code: '南汇', cn: '南汇线', en: 'Nanhui Line', color: '#727171', suburban: true },
+  { system: 'shanghai', code: '金山', cn: '金山铁路', en: 'Jinshan Railway', color: '#727171', suburban: true },
 
   // ══════════════ 港铁 MTR ══════════════
   { system: 'mtr', code: 'ISL', cn: '港島綫', en: 'Island Line', color: '#0071ce' },
@@ -87,6 +100,7 @@ export const transitLines: TransitLineDef[] = [
   { system: 'jr', code: 'JA', cn: '埼京線', en: 'Saikyō Line', color: '#00ac9a' },
   { system: 'jr', code: 'JO', cn: '横須賀・総武快速線', en: 'Yokosuka / Sōbu Rapid Line', color: '#0067c0' },
   { system: 'jr', code: 'JE', cn: '京葉線', en: 'Keiyō Line', color: '#c9252f' },
+  { system: 'jr', code: 'JI', cn: '鶴見線', en: 'Tsurumi Line', color: '#ffd400', darkText: true },
   { system: 'jr', code: 'JH', cn: '横浜線', en: 'Yokohama Line', color: '#7fc342', darkText: true },
   { system: 'jr', code: 'JN', cn: '南武線', en: 'Nambu Line', color: '#ffd400', darkText: true },
   { system: 'jr', code: 'JJ', cn: '常磐線快速', en: 'Jōban Line (Rapid)', color: '#00b261' },
@@ -121,6 +135,16 @@ export function linesBySystem(system: TransitSystem) {
 export function findLine(system: TransitSystem, code: string) {
   return transitLines.find((line) => line.system === system && line.code === code) ?? linesBySystem(system)[0]
 }
+
+// JR East, station numbering announcement (2016), appendix 1.
+export const jrThreeLetterCodes = {
+  東京: 'TYO', 神田: 'KND', 秋葉原: 'AKB', 上野: 'UEN',
+  日暮里: 'NPR', 池袋: 'IKB', 新宿: 'SJK', 渋谷: 'SBY',
+  恵比寿: 'EBS', 大崎: 'OSK', 品川: 'SGW', 浜松町: 'HMC',
+  新橋: 'SMB', 赤羽: 'ABN', 浦和: 'URW', 大宮: 'OMY',
+  大船: 'OFN', 戸塚: 'TTK', 横浜: 'YHM', 武蔵小杉: 'MKG',
+  川崎: 'KWS',
+} as const
 
 export const stationDatabase: StationPresetRecord[] = [
   // 上海地铁
@@ -267,6 +291,7 @@ export const stationDatabase: StationPresetRecord[] = [
   // JR 东日本
   {
     id: 'jr-tyo', system: 'jr', stationCn: '東 京', stationEn: 'Tōkyō', ruby: 'とうきょう',
+    threeLetterCode: jrThreeLetterCodes.東京, stationZh: '东京', stationKo: '도쿄', prevCodeNum: '30', nextCodeNum: '02',
     stationCodePrefix: 'JY', stationCodeNum: '01', extraTranslation: '东京  ·  도쿄',
     cityZoneMarks: ['山', '区'], secondaryCodePrefix: 'JC', secondaryCodeNum: '01',
     primaryLineCode: 'JY', secondaryLineCode: 'JC', prevCn: '有楽町', prevEn: 'Yūrakuchō',
@@ -274,6 +299,7 @@ export const stationDatabase: StationPresetRecord[] = [
   },
   {
     id: 'jr-sjk', system: 'jr', stationCn: '新 宿', stationEn: 'Shinjuku', ruby: 'しんじゅく',
+    threeLetterCode: jrThreeLetterCodes.新宿, stationZh: '新宿', stationKo: '신주쿠', prevCodeNum: '18', nextCodeNum: '16',
     stationCodePrefix: 'JY', stationCodeNum: '17', extraTranslation: '新宿  ·  신주쿠',
     cityZoneMarks: ['山', '区'], secondaryCodePrefix: 'JC', secondaryCodeNum: '05',
     primaryLineCode: 'JY', secondaryLineCode: 'JC', prevCn: '代々木', prevEn: 'Yoyogi',
@@ -281,6 +307,7 @@ export const stationDatabase: StationPresetRecord[] = [
   },
   {
     id: 'jr-sby', system: 'jr', stationCn: '渋 谷', stationEn: 'Shibuya', ruby: 'しぶや',
+    threeLetterCode: jrThreeLetterCodes.渋谷, stationZh: '涩谷', stationKo: '시부야', prevCodeNum: '21', nextCodeNum: '19',
     stationCodePrefix: 'JY', stationCodeNum: '20', extraTranslation: '涩谷  ·  시부야',
     cityZoneMarks: ['山', '区'], secondaryCodePrefix: 'JA', secondaryCodeNum: '10',
     primaryLineCode: 'JY', secondaryLineCode: 'JA', prevCn: '恵比寿', prevEn: 'Ebisu',
@@ -289,54 +316,63 @@ export const stationDatabase: StationPresetRecord[] = [
 
   {
     id: 'jr-uen', system: 'jr', stationCn: '上野', stationEn: 'Ueno', ruby: 'うえの', cityZoneMarks: ['山', '区'],
+    threeLetterCode: jrThreeLetterCodes.上野, stationZh: '上野', stationKo: '우에노', prevCodeNum: '04', nextCodeNum: '06',
     stationCodePrefix: 'JY', stationCodeNum: '05', secondaryCodePrefix: 'JK', secondaryCodeNum: '30',
     primaryLineCode: 'JY', secondaryLineCode: 'JK', prevCn: '御徒町', prevEn: 'Okachimachi',
     nextCn: '鶯谷', nextEn: 'Uguisudani', transfers: ['JK', 'JU', 'JJ', 'JR'], exits: ['公園口', '中央改札'], tag: '上野公園與新幹線',
   },
   {
     id: 'jr-ikb', system: 'jr', stationCn: '池袋', stationEn: 'Ikebukuro', ruby: 'いけぶくろ', cityZoneMarks: ['山', '区'],
+    threeLetterCode: jrThreeLetterCodes.池袋, stationZh: '池袋', stationKo: '이케부쿠로', prevCodeNum: '12', nextCodeNum: '14',
     stationCodePrefix: 'JY', stationCodeNum: '13', secondaryCodePrefix: 'JA', secondaryCodeNum: '12',
     primaryLineCode: 'JY', secondaryLineCode: 'JA', prevCn: '大塚', prevEn: 'Ōtsuka',
     nextCn: '目白', nextEn: 'Mejiro', transfers: ['JA', 'JS'], exits: ['東口', '西口'], tag: '副都心换乘',
   },
   {
     id: 'jr-sgw', system: 'jr', stationCn: '品川', stationEn: 'Shinagawa', ruby: 'しながわ', cityZoneMarks: ['山', '区'],
+    threeLetterCode: jrThreeLetterCodes.品川, stationZh: '品川', stationKo: '시나가와', prevCodeNum: '24', nextCodeNum: '26',
     stationCodePrefix: 'JY', stationCodeNum: '25', secondaryCodePrefix: 'JK', secondaryCodeNum: '20',
     primaryLineCode: 'JY', secondaryLineCode: 'JK', prevCn: '大崎', prevEn: 'Ōsaki',
     nextCn: '高輪ゲートウェイ', nextEn: 'Takanawa Gateway', transfers: ['JK', 'JT', 'JO'], exits: ['高輪口', '港南口'], tag: '东京南部铁路枢纽',
   },
   {
     id: 'jr-akb', system: 'jr', stationCn: '秋葉原', stationEn: 'Akihabara', ruby: 'あきはばら', cityZoneMarks: ['山', '区'],
+    threeLetterCode: jrThreeLetterCodes.秋葉原, stationZh: '秋叶原', stationKo: '아키하바라', prevCodeNum: '02', nextCodeNum: '04',
     stationCodePrefix: 'JY', stationCodeNum: '03', secondaryCodePrefix: 'JB', secondaryCodeNum: '19',
     primaryLineCode: 'JY', secondaryLineCode: 'JB', prevCn: '神田', prevEn: 'Kanda',
     nextCn: '御徒町', nextEn: 'Okachimachi', transfers: ['JB', 'JK'], exits: ['電気街口', '昭和通り口'], tag: '电器街三线换乘',
   },
   {
     id: 'jr-yhm', system: 'jr', stationCn: '横浜', stationEn: 'Yokohama', ruby: 'よこはま', cityZoneMarks: ['浜'],
+    threeLetterCode: jrThreeLetterCodes.横浜, stationZh: '横滨', stationKo: '요코하마', prevCodeNum: '04', nextCodeNum: '06',
     stationCodePrefix: 'JT', stationCodeNum: '05', secondaryCodePrefix: 'JO', secondaryCodeNum: '13',
     primaryLineCode: 'JT', secondaryLineCode: 'JO', prevCn: '川崎', prevEn: 'Kawasaki',
     nextCn: '戸塚', nextEn: 'Totsuka', transfers: ['JO', 'JK', 'JS'], exits: ['中央北改札', '中央南改札'], tag: '横浜市内枢纽',
   },
   {
     id: 'jr-omy', system: 'jr', stationCn: '大宮', stationEn: 'Ōmiya', ruby: 'おおみや',
+    threeLetterCode: jrThreeLetterCodes.大宮, stationZh: '大宫', stationKo: '오미야', prevCodeNum: '06', nextCodeNum: '08',
     stationCodePrefix: 'JU', stationCodeNum: '07', secondaryCodePrefix: 'JA', secondaryCodeNum: '26',
     primaryLineCode: 'JU', secondaryLineCode: 'JA', prevCn: 'さいたま新都心', prevEn: 'Saitama-Shintoshin',
     nextCn: '土呂', nextEn: 'Toro', transfers: ['JA', 'JK', 'JS', 'JR'], exits: ['東口', '西口'], tag: '埼玉与新幹線枢纽',
   },
   {
     id: 'jr-nrt', system: 'jr', stationCn: '成田空港', stationEn: 'Narita Airport Terminal 1', ruby: 'なりたくうこう',
+    stationZh: '成田机场', stationKo: '나리타공항', prevCodeNum: '36',
     stationCodePrefix: 'JO', stationCodeNum: '37', primaryLineCode: 'JO', isTerminus: true,
     prevCn: '空港第2ビル', prevEn: 'Narita Airport Terminal 2·3', nextCn: '', nextEn: '',
     transfers: [], exits: ['第1ターミナル'], tag: '成田エクスプレス',
   },
   {
     id: 'jr-hmc', system: 'jr', stationCn: '浜松町', stationEn: 'Hamamatsuchō', ruby: 'はままつちょう', cityZoneMarks: ['山', '区'],
-    stationCodePrefix: 'JY', stationCodeNum: '28', secondaryCodePrefix: 'JK', secondaryCodeNum: '23',
-    primaryLineCode: 'JY', secondaryLineCode: 'JK', prevCn: '田町', prevEn: 'Tamachi',
-    nextCn: '新橋', nextEn: 'Shimbashi', transfers: ['JK'], exits: ['北口', '南口'], tag: '东京单轨换乘',
+    threeLetterCode: jrThreeLetterCodes.浜松町, stationZh: '滨松町', stationKo: '하마마츠초', prevCodeNum: '22', nextCodeNum: '24',
+    stationCodePrefix: 'JK', stationCodeNum: '23', secondaryCodePrefix: 'JY', secondaryCodeNum: '28',
+    primaryLineCode: 'JK', secondaryLineCode: 'JY', prevCn: '田町', prevEn: 'Tamachi',
+    nextCn: '新橋', nextEn: 'Shimbashi', transfers: ['JY'], exits: ['北口', '南口'], tag: '东京单轨换乘',
   },
   {
     id: 'jr-mai', system: 'jr', stationCn: '舞浜', stationEn: 'Maihama', ruby: 'まいはま',
+    stationZh: '舞滨', stationKo: '마이하마', prevCodeNum: '06', nextCodeNum: '08',
     stationCodePrefix: 'JE', stationCodeNum: '07', primaryLineCode: 'JE', prevCn: '葛西臨海公園', prevEn: 'Kasai-Rinkai Park',
     nextCn: '新浦安', nextEn: 'Shin-Urayasu', transfers: [], exits: ['南口', '北口'], tag: '东京迪士尼度假区',
   },

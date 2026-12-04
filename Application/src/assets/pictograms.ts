@@ -1,45 +1,43 @@
 import { gbPictograms } from './gbPictograms'
+import { wayfindingPaths as vectors } from './wayfindingPaths'
 import { transitPictograms } from './transitPictograms'
 
 export { systemFeaturedPictograms, transitPictograms } from './transitPictograms'
+
+export type PictogramSourceTier = 'official-spec' | 'official-manual' | 'extended'
 
 export interface Pictogram {
   id: string
   name: string
   category: string
-  /** Solid-filled ISO 7001 / JIS Z 8210 / GB 10001 silhouette paths in 0..100 viewBox */
+  sourceTier?: PictogramSourceTier
+  standardRef?: string
+  /** Solid-filled vector silhouettes in a 0..100 viewBox. */
   paths: { d: string; fillRule?: 'nonzero' | 'evenodd'; opacity?: number }[]
 }
 
 const p = (d: string, fillRule: 'nonzero' | 'evenodd' = 'nonzero', opacity?: number) => ({ d, fillRule, opacity })
 
 /**
- * 62 authentic solid-filled transit & public-information pictograms (0..100 viewBox).
- * Designed after ISO 7001, JIS Z 8210, GB/T 10001, and AIGA public signage standards.
+ * Common and legacy railway and road pictograms. Stated references identify
+ * the vector silhouettes calibrated against a source drawing.
  */
-export const pictograms: Pictogram[] = [
+const commonPictograms: Pictogram[] = [
   // ══════════════ 交通方式 (14) ══════════════
   {
     id: 'subway', name: '地铁', category: '交通方式',
-    paths: [
-      p('M10 88 V44 A40 40 0 0 1 90 44 V88 H78 V44 A28 28 0 0 0 22 44 V88 Z', 'nonzero', 0.35),
-      p('M32 22 H68 A10 10 0 0 1 78 32 V68 A8 8 0 0 1 70 76 H30 A8 8 0 0 1 22 68 V32 A10 10 0 0 1 32 22 Z M30 33 V50 H70 V33 Z M34 62 A4.5 4.5 0 1 0 34 71 A4.5 4.5 0 1 0 34 62 Z M66 62 A4.5 4.5 0 1 0 66 71 A4.5 4.5 0 1 0 66 62 Z', 'evenodd'),
-      p('M31 80 L22 93 H32 L40 80 Z M69 80 L78 93 H68 L60 80 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.4 / GB/T 10001.3',
+    paths: [p(vectors['subway'], 'evenodd')],
   },
   {
     id: 'high-speed-rail', name: '高铁 / 动车', category: '交通方式',
-    paths: [
-      p('M12 68 C16 40 34 24 62 24 H88 V68 Z M40 34 L28 50 H54 V34 Z M60 34 V50 H80 V34 Z', 'evenodd'),
-      p('M10 76 H90 V84 H10 Z'),
-    ],
+    sourceTier: 'official-manual', standardRef: 'MTR system map · High Speed Rail',
+    paths: [p(vectors['high-speed-rail'], 'evenodd')],
   },
   {
     id: 'rail', name: '国铁 / 火车', category: '交通方式',
-    paths: [
-      p('M26 12 H74 A10 10 0 0 1 84 22 V68 A10 10 0 0 1 74 78 H26 A10 10 0 0 1 16 68 V22 A10 10 0 0 1 26 12 Z M26 24 V48 H74 V24 Z M32 58 A5.5 5.5 0 1 0 32 69 A5.5 5.5 0 1 0 32 58 Z M68 58 A5.5 5.5 0 1 0 68 69 A5.5 5.5 0 1 0 68 58 Z', 'evenodd'),
-      p('M32 82 L20 94 H32 L42 82 Z M68 82 L80 94 H68 L58 82 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.4',
+    paths: [p(vectors['rail'], 'evenodd')],
   },
   {
     id: 'tram', name: '轻轨 / 电车', category: '交通方式',
@@ -50,12 +48,12 @@ export const pictograms: Pictogram[] = [
   },
   {
     id: 'bus', name: '公交车', category: '交通方式',
-    paths: [
-      p('M22 14 H78 A10 10 0 0 1 88 24 V74 H80 V84 A5 5 0 0 1 70 84 V74 H30 V84 A5 5 0 0 1 20 84 V74 H12 V24 A10 10 0 0 1 22 14 Z M22 25 V50 H78 V25 Z M28 59 A5 5 0 1 0 28 69 A5 5 0 1 0 28 59 Z M72 59 A5 5 0 1 0 72 69 A5 5 0 1 0 72 59 Z', 'evenodd'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.4',
+    paths: [p(vectors['bus'], 'evenodd')],
   },
   {
     id: 'brt', name: '快速公交 BRT', category: '交通方式',
+    sourceTier: 'extended',
     paths: [
       p('M14 26 H80 A8 8 0 0 1 88 34 V72 H12 V34 A8 8 0 0 1 14 26 Z M20 34 V52 H44 V34 Z M52 34 V52 H78 V34 Z', 'evenodd'),
       p('M26 72 A9 9 0 1 0 26 90 A9 9 0 1 0 26 72 Z M72 72 A9 9 0 1 0 72 90 A9 9 0 1 0 72 72 Z'),
@@ -64,10 +62,8 @@ export const pictograms: Pictogram[] = [
   },
   {
     id: 'taxi', name: '出租车', category: '交通方式',
-    paths: [
-      p('M38 14 H62 V24 H38 Z'),
-      p('M24 26 H76 L86 48 V74 H78 V84 A5 5 0 0 1 68 84 V74 H32 V84 A5 5 0 0 1 22 84 V74 H14 V48 Z M28 33 L22 48 H78 L72 33 Z M27 56 A5 5 0 1 0 27 66 A5 5 0 1 0 27 56 Z M73 56 A5 5 0 1 0 73 66 A5 5 0 1 0 73 56 Z', 'evenodd'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.4',
+    paths: [p(vectors['taxi'], 'evenodd')],
   },
   {
     id: 'departures', name: '机场出发', category: '交通方式',
@@ -85,24 +81,18 @@ export const pictograms: Pictogram[] = [
   },
   {
     id: 'ferry', name: '轮渡', category: '交通方式',
-    paths: [
-      p('M38 14 H62 V28 H76 V48 L50 38 L24 48 V28 H38 Z'),
-      p('M14 52 L50 40 L86 52 L76 74 H24 Z'),
-      p('M10 82 Q23 76 36 82 T64 82 T90 82 V90 Q77 84 64 90 T36 90 T10 90 Z'),
-    ],
+    sourceTier: 'official-manual', standardRef: 'MTR Hong Kong station street map legend',
+    paths: [p(vectors['ferry'], 'evenodd')],
   },
   {
     id: 'coach', name: '长途客运', category: '交通方式',
-    paths: [
-      p('M10 22 H82 A8 8 0 0 1 90 30 V72 H10 Z M18 30 V50 H38 V30 Z M44 30 V50 H64 V30 Z M70 30 V50 H83 V30 Z', 'evenodd'),
-      p('M26 72 A9 9 0 1 0 26 90 A9 9 0 1 0 26 72 Z M72 72 A9 9 0 1 0 72 90 A9 9 0 1 0 72 72 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.4',
+    paths: [p(vectors['coach'], 'evenodd')],
   },
   {
     id: 'parking', name: '停车场 P', category: '交通方式',
-    paths: [
-      p('M18 12 H58 C74 12 84 22 84 37 C84 52 74 62 58 62 H36 V88 H18 Z M36 27 V47 H55 C62 47 66 43 66 37 C66 31 62 27 55 27 Z', 'evenodd'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.4',
+    paths: [p(vectors['parking'], 'evenodd')],
   },
   {
     id: 'bicycle', name: '自行车', category: '交通方式',
@@ -114,6 +104,7 @@ export const pictograms: Pictogram[] = [
   },
   {
     id: 'ride-hail', name: '网约车', category: '交通方式',
+    sourceTier: 'extended',
     paths: [
       p('M22 36 H78 L86 56 V78 H77 V86 A5 5 0 0 1 67 86 V78 H33 V86 A5 5 0 0 1 23 86 V78 H14 V56 Z M28 43 L23 55 H77 L72 43 Z M27 62 A4.5 4.5 0 1 0 27 71 A4.5 4.5 0 1 0 27 62 Z M73 62 A4.5 4.5 0 1 0 73 71 A4.5 4.5 0 1 0 73 62 Z', 'evenodd'),
       p('M34 22 A24 24 0 0 1 66 22 L61 27 A17 17 0 0 0 39 27 Z M42 30 A12 12 0 0 1 58 30 L53 34 A6 6 0 0 0 47 34 Z'),
@@ -123,87 +114,58 @@ export const pictograms: Pictogram[] = [
   // ══════════════ 站内设施 (16) ══════════════
   {
     id: 'elevator', name: '直梯', category: '站内设施',
-    paths: [
-      p('M32 8 L45 22 H19 Z M68 22 L81 8 H55 Z'),
-      p('M16 28 H84 V92 H16 Z M24 36 V84 H76 V36 Z', 'evenodd'),
-      p('M40 42 A5.5 5.5 0 1 0 40 53 A5.5 5.5 0 1 0 40 42 Z M32 56 H48 V70 H45 V82 H35 V70 H32 Z'),
-      p('M60 42 A5.5 5.5 0 1 0 60 53 A5.5 5.5 0 1 0 60 42 Z M52 56 H68 V70 H65 V82 H55 V70 H52 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'GB/T 10001.1-2012 表1 · 013',
+    paths: [p(vectors['elevator'], 'evenodd')],
   },
   {
     id: 'escalator-up', name: '向上扶梯', category: '站内设施',
-    paths: [
-      p('M62 12 H88 V38 H80 V25 L66 39 L60 33 L74 19 H62 Z'),
-      p('M44 20 A7 7 0 1 0 44 34 A7 7 0 1 0 44 20 Z M36 37 H52 V56 L36 72 Z'),
-      p('M10 72 H28 L66 34 H90 A10 10 0 0 1 90 54 H74 L36 92 H10 A10 10 0 0 1 10 72 Z M28 79 H12 A3 3 0 0 0 12 85 H33 L71 47 H88 A3 3 0 0 0 88 41 H69 Z', 'evenodd'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'GB/T 10001.1-2012 表1 · 010',
+    paths: [p(vectors['escalator-up'], 'evenodd')],
   },
   {
     id: 'escalator-down', name: '向下扶梯', category: '站内设施',
-    paths: [
-      p('M12 12 H38 V20 H25 L39 34 L33 40 L19 26 V38 H12 Z'),
-      p('M56 20 A7 7 0 1 0 56 34 A7 7 0 1 0 56 20 Z M48 37 H64 V72 L48 56 Z'),
-      p('M10 34 H34 L72 72 H90 A10 10 0 0 1 90 92 H64 L26 54 H10 A10 10 0 0 1 10 34 Z M12 41 A3 3 0 0 0 12 47 H29 L67 85 H88 A3 3 0 0 0 88 79 H70 L31 41 Z', 'evenodd'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'GB/T 10001.1-2012 表1 · 011',
+    paths: [p(vectors['escalator-down'], 'evenodd')],
   },
   {
     id: 'stairs', name: '楼梯', category: '站内设施',
-    paths: [
-      p('M10 90 V76 H28 V60 H46 V44 H64 V28 H90 V90 Z'),
-      p('M35 16 A6.5 6.5 0 1 0 35 29 A6.5 6.5 0 1 0 35 16 Z M28 32 H42 L48 45 L42 48 L38 40 L34 52 L24 62 L19 57 L27 48 L29 38 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'GB/T 10001.1-2012 表1 · 007',
+    paths: [p(vectors['stairs'], 'evenodd')],
   },
   {
     id: 'restroom', name: '卫生间', category: '站内设施',
-    paths: [
-      p('M47 12 H53 V88 H47 Z'),
-      p('M26 14 A7.5 7.5 0 1 0 26 29 A7.5 7.5 0 1 0 26 14 Z M15 33 H37 A5 5 0 0 1 42 38 V58 H36 V42 H34 V88 H27 V62 H25 V88 H18 V42 H16 V58 H10 V38 A5 5 0 0 1 15 33 Z'),
-      p('M74 14 A7.5 7.5 0 1 0 74 29 A7.5 7.5 0 1 0 74 14 Z M65 33 H83 L90 58 H84 L79 42 L86 68 H79 V88 H73 V68 H75 V88 H69 V68 H62 L69 42 L64 58 H58 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.3',
+    paths: [p(vectors['restroom'], 'evenodd')],
   },
   {
     id: 'men', name: '男厕', category: '站内设施',
-    paths: [
-      p('M50 11 A9.5 9.5 0 1 0 50 30 A9.5 9.5 0 1 0 50 11 Z'),
-      p('M34 34 H66 A7 7 0 0 1 73 41 V64 H65 V44 H62 V90 H52 V64 H48 V90 H38 V44 H35 V64 H27 V41 A7 7 0 0 1 34 34 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.3',
+    paths: [p(vectors['men'], 'evenodd')],
   },
   {
     id: 'women', name: '女厕', category: '站内设施',
-    paths: [
-      p('M50 11 A9.5 9.5 0 1 0 50 30 A9.5 9.5 0 1 0 50 11 Z'),
-      p('M38 34 H62 L73 64 H65 L59 46 L68 72 H58 V90 H51 V72 H49 V90 H42 V72 H32 L41 46 L35 64 H27 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.3',
+    paths: [p(vectors['women'], 'evenodd')],
   },
   {
     id: 'accessible-restroom', name: '无障碍卫生间', category: '站内设施',
-    paths: [
-      p('M44 12 A8.5 8.5 0 1 0 44 29 A8.5 8.5 0 1 0 44 12 Z'),
-      p('M37 33 H50 V52 H69 L79 79 L71 83 L63 60 H42 V48 H37 Z'),
-      p('M44 52 A21 21 0 1 0 65 76 L58 70 A13 13 0 1 1 44 60 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.3 · 第三卫生间',
+    paths: [p(vectors['accessible-restroom'], 'evenodd')],
   },
   {
     id: 'baby-care', name: '母婴室', category: '站内设施',
-    paths: [
-      p('M34 16 A8 8 0 1 0 34 32 A8 8 0 1 0 34 16 Z'),
-      p('M24 36 H44 L52 54 H66 V44 A6 6 0 1 1 78 44 V62 H54 V88 H44 V64 H36 V88 H26 V64 H18 Z'),
-      p('M70 28 A6 6 0 1 0 70 40 A6 6 0 1 0 70 28 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.3',
+    paths: [p(vectors['sh-nursing-room'], 'evenodd')],
   },
   {
     id: 'tickets', name: '售票', category: '站内设施',
-    paths: [
-      p('M10 28 H90 V42 A8 8 0 0 0 90 58 V72 H10 V58 A8 8 0 0 0 10 42 Z M62 34 V40 H68 V34 Z M62 47 V53 H68 V47 Z M62 60 V66 H68 V60 Z', 'evenodd'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'GB/T 10001.1-2012 表1 · 048',
+    paths: [p(vectors['tickets'], 'evenodd')],
   },
   {
     id: 'gate', name: '检票闸机', category: '站内设施',
-    paths: [
-      p('M12 36 H34 V86 H12 Z M66 36 H88 V86 H66 Z'),
-      p('M36 52 H48 V64 H36 Z M52 52 H64 V64 H52 Z'),
-      p('M50 10 L66 28 H56 V44 H44 V28 H34 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.2',
+    paths: [p(vectors['gate'], 'evenodd')],
   },
   {
     id: 'information', name: '服务中心 / 问询', category: '站内设施',
@@ -214,23 +176,18 @@ export const pictograms: Pictogram[] = [
   },
   {
     id: 'lockers', name: '行李寄存', category: '站内设施',
-    paths: [
-      p('M36 22 H64 V34 H78 A6 6 0 0 1 84 40 V82 A6 6 0 0 1 78 88 H22 A6 6 0 0 1 16 82 V40 A6 6 0 0 1 22 34 H36 Z M44 28 V34 H56 V28 Z M30 42 V80 H36 V42 Z M64 42 V80 H70 V42 Z', 'evenodd'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'GB/T 10001.1-2012 表1 · 051',
+    paths: [p(vectors['lockers'], 'evenodd')],
   },
   {
     id: 'waiting-room', name: '候车室', category: '站内设施',
-    paths: [
-      p('M32 14 A8.5 8.5 0 1 0 32 31 A8.5 8.5 0 1 0 32 14 Z'),
-      p('M24 36 H42 V54 H64 A7 7 0 0 1 71 61 V86 H61 V64 H34 A10 10 0 0 1 24 54 Z'),
-      p('M16 62 H54 V70 H16 Z M20 70 H28 V86 H20 Z M44 70 H52 V86 H44 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'GB/T 10001.1-2012 表1 · 057',
+    paths: [p(vectors['waiting-room'], 'evenodd')],
   },
   {
     id: 'drinking-water', name: '饮水处', category: '站内设施',
-    paths: [
-      p('M50 10 C50 10 22 46 22 64 A28 28 0 0 0 78 64 C78 46 50 10 50 10 Z M38 64 A12 12 0 0 0 50 76 V82 A18 18 0 0 1 32 64 Z', 'evenodd'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'GB/T 10001.1-2012 表1 · 028',
+    paths: [p(vectors['drinking-water'], 'evenodd')],
   },
   {
     id: 'wifi', name: 'Wi-Fi', category: '站内设施',
@@ -251,17 +208,13 @@ export const pictograms: Pictogram[] = [
   },
   {
     id: 'exit', name: '出站 / 出口', category: '换乘与出入口',
-    paths: [
-      p('M14 14 H58 V30 H48 V24 H24 V76 H48 V70 H58 V86 H14 Z'),
-      p('M40 42 H68 V28 L92 50 L68 72 V58 H40 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.3',
+    paths: [p(vectors['exit'], 'evenodd')],
   },
   {
     id: 'entrance', name: '进站 / 入口', category: '换乘与出入口',
-    paths: [
-      p('M42 14 H86 V86 H42 V70 H52 V76 H76 V24 H52 V30 H42 Z'),
-      p('M10 42 H38 V28 L62 50 L38 72 V58 H10 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.3',
+    paths: [p(vectors['entrance'], 'evenodd')],
   },
   {
     id: 'emergency-exit', name: '紧急出口', category: '换乘与出入口',
@@ -280,17 +233,13 @@ export const pictograms: Pictogram[] = [
   },
   {
     id: 'footbridge', name: '人行天桥', category: '换乘与出入口',
-    paths: [
-      p('M10 78 L26 44 H74 L90 78 H78 L66 54 H34 L22 78 Z'),
-      p('M50 12 A6.5 6.5 0 1 0 50 25 A6.5 6.5 0 1 0 50 12 Z M44 27 H56 V42 H44 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'GB/T 10001.1-2012 表1 · 008',
+    paths: [p(vectors['footbridge'], 'evenodd')],
   },
   {
     id: 'underpass', name: '地下通道', category: '换乘与出入口',
-    paths: [
-      p('M10 34 H28 L42 66 H58 L72 34 H90 V46 H78 L64 78 H36 L22 46 H10 Z'),
-      p('M50 20 A6.5 6.5 0 1 0 50 33 A6.5 6.5 0 1 0 50 20 Z M44 35 H56 V56 H44 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'GB/T 10001.1-2012 表1 · 009',
+    paths: [p(vectors['underpass'], 'evenodd')],
   },
   {
     id: 'crosswalk', name: '斑马线', category: '换乘与出入口',
@@ -317,11 +266,8 @@ export const pictograms: Pictogram[] = [
   // ══════════════ 无障碍与优先 (8) ══════════════
   {
     id: 'wheelchair', name: '轮椅无障碍', category: '无障碍与优先',
-    paths: [
-      p('M44 12 A8.5 8.5 0 1 0 44 29 A8.5 8.5 0 1 0 44 12 Z'),
-      p('M37 33 H50 V52 H70 L81 79 L72 83 L64 61 H42 V48 H37 Z'),
-      p('M43 51 A21 21 0 1 0 65 77 L58 71 A13 13 0 1 1 43 59 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.1',
+    paths: [p(vectors['wheelchair'], 'evenodd')],
   },
   {
     id: 'tactile-paving', name: '盲道 / 视障辅助', category: '无障碍与优先',
@@ -362,11 +308,8 @@ export const pictograms: Pictogram[] = [
   },
   {
     id: 'ramp', name: '无障碍坡道', category: '无障碍与优先',
-    paths: [
-      p('M12 88 L88 52 V88 Z'),
-      p('M44 16 A7 7 0 1 0 44 30 A7 7 0 1 0 44 16 Z M38 33 H50 V48 H64 L70 62 L62 64 L57 54 H42 Z'),
-      p('M42 46 A14 14 0 1 0 56 64 L51 60 A8 8 0 1 1 42 52 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'DB31/T 1104 图B.1',
+    paths: [p(vectors['ramp'], 'evenodd')],
   },
   {
     id: 'braille', name: '盲文提示', category: '无障碍与优先',
@@ -380,17 +323,13 @@ export const pictograms: Pictogram[] = [
   // ══════════════ 安全警示与禁令 (14) ══════════════
   {
     id: 'no-smoking', name: '禁止吸烟', category: '安全警示与禁令',
-    paths: [
-      p('M50 6 A44 44 0 1 0 50 94 A44 44 0 1 0 50 6 Z M50 16 A34 34 0 0 1 77 70 L30 23 A34 34 0 0 1 50 16 Z M23 30 L70 77 A34 34 0 0 1 23 30 Z', 'evenodd'),
-      p('M22 52 H66 V62 H22 Z M70 52 H78 V62 H70 Z M70 30 C76 34 76 42 72 48 H66 C70 43 70 38 66 35 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'ISO 7010-P002 / MTR By-laws §23',
+    paths: [p(vectors['mtr-no-smoking'], 'evenodd')],
   },
   {
     id: 'no-food', name: '禁止饮食', category: '安全警示与禁令',
-    paths: [
-      p('M50 6 A44 44 0 1 0 50 94 A44 44 0 1 0 50 6 Z M50 16 A34 34 0 0 1 77 70 L30 23 A34 34 0 0 1 50 16 Z M23 30 L70 77 A34 34 0 0 1 23 30 Z', 'evenodd'),
-      p('M26 48 H56 A15 10 0 0 0 26 48 Z M26 54 H56 V60 H26 Z M62 34 H76 L73 66 H65 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'ISO 7010-P022',
+    paths: [p(vectors['sh-no-food'], 'evenodd')],
   },
   {
     id: 'no-camera', name: '禁止拍照', category: '安全警示与禁令',
@@ -401,9 +340,8 @@ export const pictograms: Pictogram[] = [
   },
   {
     id: 'no-entry', name: '禁止通行', category: '安全警示与禁令',
-    paths: [
-      p('M50 6 A44 44 0 1 0 50 94 A44 44 0 1 0 50 6 Z M20 42 V58 H80 V42 Z', 'evenodd'),
-    ],
+    sourceTier: 'official-manual', standardRef: 'JR東日本 歴史案内サインマニュアル',
+    paths: [p(vectors['jr-no-entry'], 'evenodd')],
   },
   {
     id: 'no-pets', name: '禁止携带宠物', category: '安全警示与禁令',
@@ -414,10 +352,8 @@ export const pictograms: Pictogram[] = [
   },
   {
     id: 'no-leaning', name: '禁止倚靠', category: '安全警示与禁令',
-    paths: [
-      p('M50 6 A44 44 0 1 0 50 94 A44 44 0 1 0 50 6 Z M50 16 A34 34 0 0 1 77 70 L30 23 A34 34 0 0 1 50 16 Z M23 30 L70 77 A34 34 0 0 1 23 30 Z', 'evenodd'),
-      p('M66 24 H74 V76 H66 Z M46 28 A6 6 0 1 0 46 40 A6 6 0 1 0 46 28 Z M44 43 L62 52 L58 60 L48 55 L42 74 H34 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'GB 2894-2008 表1 · 1-21',
+    paths: [p(vectors['sh-no-leaning'], 'evenodd')],
   },
   {
     id: 'watch-step', name: '注意台阶', category: '安全警示与禁令',
@@ -448,15 +384,13 @@ export const pictograms: Pictogram[] = [
   },
   {
     id: 'extinguisher', name: '灭火器', category: '安全警示与禁令',
-    paths: [
-      p('M42 12 H66 V20 H56 V28 H64 A12 12 0 0 1 76 40 V86 A4 4 0 0 1 72 90 H36 A4 4 0 0 1 32 86 V40 A12 12 0 0 1 44 28 H48 V20 H42 Z M20 26 L36 22 V32 L20 38 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'GB 13495.1-2015 表4 · 3-12',
+    paths: [p(vectors['sh-fire-extinguisher'], 'evenodd')],
   },
   {
     id: 'aed', name: '急救 AED', category: '安全警示与禁令',
-    paths: [
-      p('M50 86 C50 86 12 62 12 36 A20 20 0 0 1 50 26 A20 20 0 0 1 88 36 C88 62 50 86 50 86 Z M54 28 L38 52 H50 L44 72 L64 46 H51 Z', 'evenodd'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'ISO 7010-E010',
+    paths: [p(vectors['sh-aed'], 'evenodd')],
   },
   {
     id: 'cctv', name: '监控区域', category: '安全警示与禁令',
@@ -475,9 +409,8 @@ export const pictograms: Pictogram[] = [
   // ══════════════ 其他设施 (8) ══════════════
   {
     id: 'shop', name: '购物', category: '其他设施',
-    paths: [
-      p('M20 32 H80 L86 88 H14 Z M36 32 V24 A14 14 0 0 1 64 24 V32 H56 V24 A6 6 0 0 0 44 24 V32 Z'),
-    ],
+    sourceTier: 'official-spec', standardRef: 'GB/T 10001.1-2012 表1 · 032',
+    paths: [p(vectors['shop'], 'evenodd')],
   },
   {
     id: 'help', name: '求助', category: '其他设施',
@@ -502,9 +435,8 @@ export const pictograms: Pictogram[] = [
   },
   {
     id: 'first-aid', name: '医疗救护', category: '其他设施',
-    paths: [
-      p('M38 14 H62 V38 H86 V62 H62 V86 H38 V62 H14 V38 H38 Z'),
-    ],
+    sourceTier: 'official-manual', standardRef: 'JR東日本 歴史案内サインマニュアル',
+    paths: [p(vectors['jr-first-aid'], 'evenodd')],
   },
   {
     id: 'announcement', name: '广播', category: '其他设施',
@@ -762,9 +694,19 @@ export const pictograms: Pictogram[] = [
       p('M26 32 H36 V54 H26 Z M72 42 H78 V88 H72 Z'),
     ],
   },
-  ...gbPictograms,
-  ...transitPictograms,
 ]
+
+const gbPictogramIds = new Set(gbPictograms.map(({ id }) => id))
+
+export function getPictogramTier(p: Pictogram): PictogramSourceTier {
+  return p.sourceTier ?? (gbPictogramIds.has(p.id) ? 'official-spec' : 'extended')
+}
+
+export function pictogramTitle(p: Pictogram) {
+  return [p.name, p.standardRef ?? '扩展补充图标（非规范）'].join(' · ')
+}
+
+export const pictograms = [...commonPictograms, ...gbPictograms, ...transitPictograms]
 
 export const pictogramsById = new Map(pictograms.map((entry) => [entry.id, entry]))
 
@@ -772,6 +714,6 @@ export function findPictograms(query: string) {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return pictograms
   return pictograms.filter((icon) =>
-    words.every((word) => (icon.id + ' ' + icon.name + ' ' + icon.category).toLowerCase().includes(word)),
+    words.every((word) => (icon.id + ' ' + icon.name + ' ' + icon.category + ' ' + (icon.standardRef ?? '')).toLowerCase().includes(word)),
   )
 }
