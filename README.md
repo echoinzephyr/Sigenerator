@@ -81,7 +81,6 @@ SignGeneration/
 │   ├── src/components/       # 标题栏、首页、自由画布、导出与偏好设置弹窗
 │   ├── src-tauri/            # Rust 原生命令（文件写入、字体扫描、Windows 主题色）
 │   └── public/fonts/         # 内置开源字体（Noto Sans SC / Fusion Pixel）
-├── _legacy_flutter/          # 早期 Flutter 版本归档源码
 └── docs/                     # 历史设计文档与规范参考
 ```
 
