@@ -23,6 +23,7 @@ const designerTag: Record<DesignerKind, { label: string; color: string }> = {
   mainsign: { label: '导向', color: '#3b82f6' },
   wall: { label: '墙面', color: '#10b981' },
   stasign: { label: '站牌', color: '#f59e0b' },
+  gbsign: { label: '国标', color: '#4eb385' },
   freeboard: { label: '自由', color: '#8b5cf6' },
 }
 

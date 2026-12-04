@@ -1,3 +1,8 @@
+import { gbPictograms } from './gbPictograms'
+import { transitPictograms } from './transitPictograms'
+
+export { systemFeaturedPictograms, transitPictograms } from './transitPictograms'
+
 export interface Pictogram {
   id: string
   name: string
@@ -757,6 +762,8 @@ export const pictograms: Pictogram[] = [
       p('M26 32 H36 V54 H26 Z M72 42 H78 V88 H72 Z'),
     ],
   },
+  ...gbPictograms,
+  ...transitPictograms,
 ]
 
 export const pictogramsById = new Map(pictograms.map((entry) => [entry.id, entry]))

@@ -1,4 +1,13 @@
+import { gbCatalog, gbCatalogById, gbServiceFacilities, type GbCatalogEntry } from '../studio/gbsign/gbCatalog'
+import { buildGbSignScene } from '../studio/gbsign/gbLayout'
+import { createGbSign } from '../studio/types/studio'
+import { directions, type SceneNode } from '../types/document'
+import type { GbCategory } from './gb5768Spec'
 import { C, arrow, badge, board, choice, direction, field, icon, names, shape, text, type Template } from './helpers'
+
+const prohibitionChoices = catalogChoices('prohibition')
+const warningChoices = catalogChoices('warning')
+const mandatoryChoices = catalogChoices('mandatory')
 
 function routeShield(id: string, route: string, x: number, y: number, w: number, h: number) {
   const clean = route.trim().toUpperCase()
@@ -10,14 +19,7 @@ function routeShield(id: string, route: string, x: number, y: number, w: number,
     provincial ? '省级高速' : '国家高速', provincial ? C.yellow : C.red)
 }
 
-/**
- * 32 pure-vector, 100% text-editable GB 5768.2-2022 templates organized into 5 official sub-categories:
- * 1. 高速指路 (13)
- * 2. 一般道路与路名 (10)
- * 3. 设施与专用道 (2)
- * 4. 旅游标志 (2)
- * 5. 禁令·警告·指示 (5)
- */
+/** Freeboard templates, including the original 32 template IDs used by saved projects. */
 export const gb5768Templates: Template[] = [
   // ═══════════════════ 1. 高速指路 (13) ═══════════════════
   {
@@ -381,6 +383,8 @@ export const gb5768Templates: Template[] = [
     fields: [
       choice('facility', '设施图标', '室内停车场', [
         '室内停车场', '港湾式停靠站', '飞机场', '医疗急救', '加油站', '充电站', '洗车保养', '人行天桥', '地下通道', '公交车站', '火车站', '轮渡码头',
+        '错车道', '紧急停车带', '无障碍设施', '服务站', '停车点', '观景台', '应急避难', '超限检测站',
+        '加气站', '加氢站', '收费站', '母婴室', '救援电话', '住宿', '餐饮', '卫生间', '维修', '商店',
       ]),
       field('label', '底部文字 / 距离 (可选)', '前方 200 m'),
     ],
@@ -389,6 +393,10 @@ export const gb5768Templates: Template[] = [
         室内停车场: 'gb-indoor-parking', 港湾式停靠站: 'gb-bus-bay', 飞机场: 'departures', 医疗急救: 'gb-hospital',
         加油站: 'gb-fuel', 充电站: 'gb-ev-charge', 洗车保养: 'gb-car-wash', 人行天桥: 'footbridge',
         地下通道: 'underpass', 公交车站: 'bus', 火车站: 'rail', 轮渡码头: 'ferry',
+        错车道: 'gb-emergency-bay', 紧急停车带: 'gb-emergency-bay', 无障碍设施: 'wheelchair', 服务站: 'information',
+        停车点: 'parking', 观景台: 'viewpoint', 应急避难: 'emergency-exit', 超限检测站: 'gb-weighing',
+        加气站: 'gb-cng', 加氢站: 'gb-hydrogen', 收费站: 'gb-toll-canopy', 母婴室: 'gb-nursery', 救援电话: 'emergency-phone',
+        住宿: 'gb-hotel', 餐饮: 'gb-restaurant', 卫生间: 'restroom', 维修: 'gb-repair', 商店: 'shop',
       }
       const hasLabel = Boolean(p.label.trim())
       return [
@@ -430,10 +438,11 @@ export const gb5768Templates: Template[] = [
     ],
   },
   {
-    id: 'gb-tourism-icons', name: '旅游区设施标志 (旅1~18)', category: '旅游标志', standard: 'gb5768',
+    id: 'gb-tourism-icons', name: '旅游区设施标志', category: '旅游标志', standard: 'gb5768',
     size: [480, 540], board: board(C.brown, 'double', 24),
     fields: [
-      choice('kind', '旅游设施', '旅游问询处', ['旅游问询处', '风景区', '徒步游览', '露营地', '住宿宾馆', '观景台', '景区餐饮', '景区停车']),
+      choice('kind', '旅游设施', '旅游问询处', ['旅游问询处', '风景区', '徒步游览', '露营地', '住宿宾馆', '观景台', '景区餐饮', '景区停车',
+        ...gbCatalog.filter((entry) => entry.category === 'tourism' && entry.layout === 'facility').map((entry) => entry.name)]),
       field('label', '名称 / 距离', '问询处 · 100 m'),
     ],
     layout: (p) => {
@@ -442,7 +451,7 @@ export const gb5768Templates: Template[] = [
         住宿宾馆: 'gb-hotel', 观景台: 'viewpoint', 景区餐饮: 'gb-restaurant', 景区停车: 'parking',
       }
       return [
-        icon(map[p.kind] ?? 'information', 96, 66, 288, C.white, p.kind),
+        icon(map[p.kind] ?? gbCatalog.find((entry) => entry.category === 'tourism' && entry.name === p.kind)?.symbol ?? 'information', 96, 66, 288, C.white, p.kind),
         text('设施名', p.label, 38, 402, 404, 56, C.white, { align: 'center' }),
       ]
     },
@@ -450,17 +459,20 @@ export const gb5768Templates: Template[] = [
 
   // ═══════════════════ 5. 禁令·警告·指示 (5) ═══════════════════
   {
-    id: 'gb-prohibition', name: '禁令标志全集 (13种)', category: '禁令·警告·指示', standard: 'gb5768',
+    id: 'gb-prohibition', name: '禁令标志全集', category: '禁令·警告·指示', standard: 'gb5768',
     size: [480, 480], board: board('transparent'),
     fields: [
       choice('kind', '禁令类型', '最高限速', [
         '最高限速', '解除限速', '停车让行 (停)', '减速让行 (让)', '禁止驶入', '禁止通行',
         '限制高度', '限制质量', '禁止左转', '禁止右转', '禁止掉头', '禁止停车', '禁止鸣喇叭',
-      ]),
+        ...prohibitionChoices.ids,
+      ], prohibitionChoices.labels),
       field('value', '限速 / 限高 / 限重数值', '80'),
     ],
     layout: (p) => {
       const k = p.kind
+      const catalog = gbCatalogById.get(k)
+      if (catalog?.category === 'prohibition') return fitGbLayers(catalog, p, [480, 480])
       if (k === '停车让行 (停)') {
         return [
           shape('红八角外框', 22, 22, 436, 436, C.red, { kind: 'octagon', stroke: C.white, strokeWidth: 16 }),
@@ -511,16 +523,20 @@ export const gb5768Templates: Template[] = [
     },
   },
   {
-    id: 'gb-warning', name: '警告标志全集 (18种)', category: '禁令·警告·指示', standard: 'gb5768',
+    id: 'gb-warning', name: '警告标志全集', category: '禁令·警告·指示', standard: 'gb5768',
     size: [480, 460], board: board('transparent'),
     fields: [
       choice('kind', '警告类型', '注意危险', [
         '注意危险', '十字交叉', 'T形交叉', '环形交叉', '向左急弯', '向右急弯', '连续弯路',
         '注意行人', '注意儿童', '注意动物', '注意信号灯', '道路施工', '双向交通', '两侧变窄',
         '陡坡', '易滑路面', '注意落石', '注意横风', '路面不平', '铁路道口', '隧道警告', '高压危险',
-      ]),
+        ...warningChoices.ids,
+      ], warningChoices.labels),
+      field('value', '坡度 / 速度 / 距离（可选）', ''),
     ],
     layout: (p) => {
+      const catalog = gbCatalogById.get(p.kind)
+      if (catalog?.category === 'warning') return fitGbLayers(catalog, p, [480, 460])
       const symbolMap: Record<string, string> = {
         十字交叉: 'gb-crossroad', T形交叉: 'gb-t-junction', 环形交叉: 'gb-roundabout-warn',
         向左急弯: 'gb-sharp-left', 向右急弯: 'gb-sharp-right', 连续弯路: 'gb-winding',
@@ -540,16 +556,19 @@ export const gb5768Templates: Template[] = [
     },
   },
   {
-    id: 'gb-mandatory', name: '指示标志全集 (10种)', category: '禁令·警告·指示', standard: 'gb5768',
+    id: 'gb-mandatory', name: '指示标志全集', category: '禁令·警告·指示', standard: 'gb5768',
     size: [480, 480], board: board('transparent'),
     fields: [
       choice('kind', '指示类型', '直行', [
         '直行', '向左转弯', '向右转弯', '靠右侧行驶', '环岛行驶', '允许掉头', '最低限速', '人行横道', '单行路', '停车场 P',
-      ]),
+        ...mandatoryChoices.ids,
+      ], mandatoryChoices.labels),
       field('value', '最低限速值', '60'),
     ],
     layout: (p) => {
       const k = p.kind
+      const catalog = gbCatalogById.get(k)
+      if (catalog?.category === 'mandatory') return fitGbLayers(catalog, p, [480, 480])
       if (k === '最低限速') return [badge('最低限速', 'gb-min-speed', p.value || '60', 20, 20, 440, 440, C.blue, C.white, undefined, C.white)]
       if (k === '停车场 P') {
         return [
@@ -621,4 +640,99 @@ export const gb5768Templates: Template[] = [
       ]
     },
   },
+  ...additionalGbTemplates(),
 ]
+
+function additionalGbTemplates(): Template[] {
+  const presets: [string, string, string, [number, number]][] = [
+    ['gb-notice', 'notice-1', '告示标志（17 种）', [740, 520]],
+    ['gb-kilometer-post', 'expressway-62', '高速公路柱式里程牌', [360, 540]],
+    ['gb-hectometer', 'expressway-64', '高速公路百米牌', [480, 480]],
+    ['gb-zone-speed-limit', 'prohibition-43', '区域限制速度', [420, 540]],
+    ['gb-zone-end-speed-limit', 'prohibition-44', '解除区域限制速度', [420, 540]],
+    ['gb-work-detour', 'road-guide-example-detour', '施工绕行指路', [480, 480]],
+    ['gb-vehicle-prohibition', 'prohibition-9', '禁止车型驶入', [480, 480]],
+    ['gb-hov-lane', 'mandatory-30', '多乘员车辆专用车道', [620, 480]],
+    ['gb-tidal-lane', 'warning-39', '注意潮汐车道', [480, 440]],
+    ['gb-runaway-lane', 'warning-43', '避险车道预告', [650, 500]],
+    ['gb-dead-end', 'road-guide-25', '此路不通', [480, 480]],
+    ['gb-alignment-chevron', 'warning-46', '线形诱导标', [400, 600]],
+    ['gb-dual-exit', 'expressway-50', '连续双出口预告', [960, 540]],
+    ['gb-width-limit', 'prohibition-35', '限制宽度', [480, 480]],
+    ['gb-axle-limit', 'prohibition-38', '限制轴重', [480, 480]],
+    ['gb-expressway-service-icons', 'expressway-75', '服务区设施组合预告', [960, 560]],
+    ['gb-ev-identification', 'road-guide-12e', '电动汽车充电站识别', [480, 480]],
+    ['gb-work-notice', 'warning-37', '交通事故管理', [480, 440]],
+  ]
+  const categories: Partial<Record<GbCategory, string>> = {
+    notice: '告示标志', expressway: '高速指路', 'road-guide': '一般道路与路名',
+  }
+  return presets.map(([id, entryId, name, size]) => {
+    const base = gbCatalogById.get(entryId)!
+    const doc = createGbSign(entryId, name, id)
+    const fields: Template['fields'] = []
+    if (base.category === 'notice' || id === 'gb-vehicle-prohibition') {
+      const options = gbCatalog.filter((entry) =>
+        base.category === 'notice' ? entry.category === 'notice' : entry.category === 'prohibition' && entry.symbol && entry.layout === 'prohibited')
+      fields.push(choice('entry', '版式', entryId, options.map((entry) => entry.id),
+        Object.fromEntries(options.map((entry) => [entry.id, `${entry.code} · ${entry.name}`]))))
+    }
+    if (base.text || base.category === 'notice') fields.push(field('text', '文字（用 | 换行）', base.category === 'notice' ? '' : doc.text))
+    if (base.category === 'notice') fields.push(field('frame', '边框颜色 HEX', '#171717'))
+    if (base.route) fields.push(field('route', '道路编号', doc.route))
+    if (base.value || base.layout === 'post' || base.layout === 'hectometer' || id === 'gb-hov-lane') {
+      fields.push(field('value', base.layout === 'post' || base.layout === 'hectometer' ? '里程数' : '数值', doc.value))
+    }
+    if (base.layout === 'hectometer') fields.push(field('exit', '公里数', doc.exit))
+    if (base.direction) fields.push(direction(doc.direction))
+    if (base.layout === 'service') {
+      fields.push(field('english', '英文', doc.english))
+      fields.push(field('facilities', '设施 ID（逗号分隔）', doc.facilities.join(',')))
+    }
+    if (base.layout === 'stack') fields.push(field('destinations', '地点|距离（分号分隔）', '苏州|2 km;无锡|4 km'))
+    return {
+      id, name, category: categories[base.category] ?? '禁令·警告·指示', standard: 'gb5768', size, board: board('transparent'), fields,
+      layout: (parameters) => fitGbLayers(gbCatalogById.get(parameters.entry) ?? base, parameters, size),
+    }
+  })
+}
+function catalogChoices(category: GbCategory) {
+  const entries = gbCatalog.filter((entry) => entry.category === category)
+  return {
+    ids: entries.map((entry) => entry.id),
+    labels: Object.fromEntries(entries.map((entry) => [entry.id, `${entry.code} · ${entry.name}`])),
+  }
+}
+
+function fitGbLayers(entry: GbCatalogEntry, parameters: Record<string, string>, size: [number, number]): SceneNode[] {
+  const doc = createGbSign(entry.id, entry.name, 'gb-template')
+  for (const key of ['text', 'english', 'route', 'exit', 'value'] as const) {
+    if (parameters[key] !== undefined && (parameters[key] !== '' || key === 'english')) {
+      doc[key] = key === 'text' ? parameters[key].replace(/\|/g, '\n') : parameters[key]
+    }
+  }
+  doc.direction = directions.find((dir) => dir === parameters.direction) ?? doc.direction
+  if (/^#[0-9a-f]{6}$/i.test(parameters.frame ?? '')) doc.frameColor = parameters.frame
+  if (parameters.facilities !== undefined) {
+    const ids = new Set(parameters.facilities.split(/\s*,\s*/))
+    doc.facilities = gbServiceFacilities.filter((item) => ids.has(item.id)).map((item) => item.id)
+  }
+  if (parameters.destinations) {
+    const rows = parameters.destinations.split(/[\n;；]/).filter(Boolean).slice(0, 5).map((line, index) => {
+      const [name, distance = ''] = line.split('|')
+      return { name, distance, direction: doc.rows[index % doc.rows.length].direction }
+    })
+    if (rows.length >= 2) doc.rows = rows
+  }
+  const scene = buildGbSignScene(doc, false)
+  const scale = Math.min(size[0] * .94 / scene.width, size[1] * .94 / scene.height)
+  const dx = (size[0] - scene.width * scale) / 2
+  const dy = (size[1] - scene.height * scale) / 2
+  return scene.nodes.map((node) => {
+    const fit = { ...node, x: dx + node.x * scale, y: dy + node.y * scale, width: node.width * scale, height: node.height * scale }
+    if (fit.type === 'text') fit.fontSize *= scale
+    if (fit.type === 'shape' && fit.radius !== undefined) fit.radius *= scale
+    if (fit.type === 'shape' && fit.strokeWidth !== undefined) fit.strokeWidth *= scale
+    return fit
+  })
+}

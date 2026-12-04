@@ -23,8 +23,8 @@ function renderVerticalStack(
   system: TransitSystem,
 ) {
   if (!items.length) return null
-  const gap = 12
-  const slotH = Math.min(92, (h - gap * Math.max(0, items.length - 1)) / items.length)
+  const gap = Math.min(12, h / (items.length * 4))
+  const slotH = Math.min(92, (h - gap * (items.length - 1)) / items.length)
   const totalH = slotH * items.length + gap * Math.max(0, items.length - 1)
   let cy = y + (h - totalH) / 2
   return items.map((item) => {

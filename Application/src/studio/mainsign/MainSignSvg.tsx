@@ -4,9 +4,9 @@ import { pictogramsById } from '../../assets/pictograms'
 import { contrastOutline } from '../../renderer/SignSvgRenderer'
 import { resolveArrowGeometry } from '../../standards/arrows'
 import {
-  signThemeLabels, type MainSignBlock, type MainSignDoc, type MainSignFace, type SignThemeMode, type TransitSystem,
+  jrTrainTypes, signThemeLabels, type MainSignBlock, type MainSignDoc, type MainSignFace, type SignThemeMode, type TransitSystem,
 } from '../types/studio'
-import { computeFaceLayout, measureBlockWidth } from './layoutEngine'
+import { computeFaceLayout, measureBlockWidth, textWidthEstimate, transferWalkLabel } from './layoutEngine'
 
 function systemToStandard(system: TransitSystem) {
   return system === 'shanghai' ? 'shanghai-metro' : system === 'beijing' ? 'shanghai-metro' : system
@@ -27,6 +27,7 @@ export function BlockSvg({
   const k = item.kind
   const std = systemToStandard(system)
   const font = fontFamily('', std, pixel ? 'minecraft' : 'modern', system === 'beijing' ? 'beijing' : undefined)
+  const fit = (value: string, space: number, size: number) => size * Math.min(1, space / textWidthEstimate(value, size))
 
   switch (k.type) {
     case 'arrow': {
@@ -240,6 +241,39 @@ export function BlockSvg({
       </g>
     }
 
+    case 'mtr-platform-circle': {
+      const size = Math.min(width, height) * 0.93
+      const color = k.color ?? '#0071ce'
+      return <g transform={`translate(${width / 2} ${height / 2})`}>
+        <circle r={size / 2} fill={color} stroke={fg} strokeWidth={size * 0.04} />
+        <text textAnchor="middle" dominantBaseline="central" fontFamily={pixel ? font : mtrLatin} fontSize={fit(k.code, size * 0.75, size * 0.66)}
+          fill={contrastOutline(color)} fontWeight={800}>{k.code}</text>
+      </g>
+    }
+    case 'jr-train-type': {
+      const service = jrTrainTypes[k.service]
+      const color = k.color ?? service?.color ?? '#2e6e52'
+      const english = k.en ?? service?.en ?? ''
+      const pillHeight = height * 0.65
+      const usableWidth = width * 0.81
+      return <g fontFamily={font} textAnchor="middle" fontWeight={800} fill={contrastOutline(color)}>
+        <rect y={(height - pillHeight) / 2} width={width} height={pillHeight} rx={pillHeight / 2} fill={color} />
+        <text x={width / 2} y={height * (english ? 0.43 : 0.5)} dominantBaseline="central"
+          fontSize={fit(k.service, usableWidth, height * 0.30)}>{k.service}</text>
+        {english && <text x={width / 2} y={height * 0.68} dominantBaseline="central"
+          fontSize={fit(english, usableWidth, height * 0.15)}>{english}</text>}
+      </g>
+    }
+    case 'transfer-walk': {
+      const label = transferWalkLabel(k, system)
+      const color = k.color ?? fg
+      return <g fontFamily={font}>
+        <rect x={width * 0.025} y={height * 0.30} width={width * 0.95} height={height * 0.40}
+          rx={height * 0.08} fill="none" stroke={color} strokeWidth={Math.min(width, height) * 0.02} />
+        <text x={width / 2} y={height * 0.5} dominantBaseline="central" textAnchor="middle" fontWeight={700}
+          fontSize={fit(label, width * 0.84, height * 0.23)} fill={color}>{label}</text>
+      </g>
+    }
     case 'vertical-split': {
       const topRatio = k.ratio === 'top-wide' ? 0.6 : k.ratio === 'bottom-wide' ? 0.38 : 0.48
       const botRatio = k.ratio === 'top-wide' ? 0.38 : k.ratio === 'bottom-wide' ? 0.6 : 0.48

@@ -1,0 +1,66 @@
+导视系统参考资料
+保存日期 2026-12-04
+
+MTR 香港港铁
+
+港铁字型设计_官网网页.html
+港铁公司关于地铁宋和站名导视字体的网页。
+https://www.mtr.com.hk/ch/corporate/publications/mtr-typeface-design.html
+
+港铁_关于车站指示标示_2025.pdf
+港铁公司关于出入口牌、灯箱、指南和街道图的说明。
+https://www.mtr.com.hk/archive/corporate/ch/press_release/PS-2025-11-13-C.pdf
+
+香港铁路标准_2026_英文版.pdf
+香港路政署发布的技术标准，英文版 PDF 来自 Internet Archive。
+https://www.hyd.gov.hk/en/technical_references/technical_document/railway_standards/HKRS_ENG.pdf
+https://web.archive.org/web/20260309010208/https://www.hyd.gov.hk/en/technical_references/technical_document/railway_standards/HKRS_ENG.pdf
+
+香港铁路标准_2026_路政署下载页.url
+中文版 PDF 第 230 页涉及标志及旅客信息，中文原文可从路政署入口查阅。
+https://www.hyd.gov.hk/tc/technical_references/technical_document/railway_standards/HKRS_CHI.pdf#page=230
+
+M+馆藏_港铁历史图形手册.url
+历史图形手册馆藏编号 CA31/23。M+ 提供预约阅览。
+https://www.mplus.org.hk/en/collection/archives/archival-material-mass-transit-railway-corporation-ca31-23/
+https://www.mplus.org.hk/tc/research-centre/visit-request/
+
+上海地铁
+
+城市轨道交通导向标识系统设计规范_2025征求意见稿.pdf
+上海市市场监督管理局发布的修订征求意见稿，PDF 取自公示稿的公开镜像。
+第 8 至 10 章涉及版面、导向标识和位置标识。附录 A 收录线路识别色，附录 C 收录载体尺寸。
+https://fw.scjgj.sh.gov.cn/shaic/ask%21toOnlineFaqDetailPage.action?id=0000009a202511050001
+https://upload.wikimedia.org/wikipedia/commons/c/c9/%E5%9F%8E%E5%B8%82%E8%BD%A8%E9%81%93%E4%BA%A4%E9%80%9A%E5%AF%BC%E5%90%91%E6%A0%87%E8%AF%86%E7%B3%BB%E7%BB%9F%E8%AE%BE%E8%AE%A1%E8%A7%84%E8%8C%83%EF%BC%88%E5%BE%81%E6%B1%82%E6%84%8F%E8%A7%81%E7%A8%BF%EF%BC%89.pdf
+
+DB31T1104-2018_正式版官方登记.url
+全国标准信息公共服务平台的正式版登记。此次未取得正式版全文。
+https://std.samr.gov.cn/db/search/stdDBDetailedCNF?id=91D99E4D95CF2E24E05397BE0A0A3A10
+
+JR 日本铁路
+
+JR东日本_站号与多语言导视样张_2016.pdf
+JR 东日本新闻稿原文，含站号、站名牌、检票口牌、出口及换乘牌样张。PDF 来自 Internet Archive。
+https://www.jreast.co.jp/press/2016/20160402.pdf
+https://web.archive.org/web/20261031111616/https://www.jreast.co.jp/press/2016/20160402.pdf
+
+JR东日本_历史导视手册图样.gif
+日本财团图书馆公开的旧版手册图样。
+https://nippon.zaidan.info/seikabutsu/1999/00068/contents/202.htm
+
+关东运输局_JR东日本水户支社业务监察.pdf
+报告提及 JR 东日本《案内サインマニュアル》。PDF 来自 Internet Archive。
+https://wwwtb.mlit.go.jp/kanto/content/000115695.pdf
+https://web.archive.org/web/20230204065629/http://wwwtb.mlit.go.jp/kanto/content/000115695.pdf
+
+日本国土交通省_JR东日本业务监察.pdf
+国土交通省公开的另一期业务监察资料。
+https://www.mlit.go.jp/common/000190702.pdf
+
+日本国土交通省_诱导及导视设备指南.pdf
+日本国土交通省公共交通旅客设施无障碍指南中的导视设备章节。
+https://www.mlit.go.jp/sogoseisaku/barrierfree/content/001913508.pdf
+
+JR西日本_站号导视样张_2016.pdf
+JR 西日本发布的站号应用图示。
+https://www.westjr.co.jp/press/article/items/160720_02_ekinumber.pdf

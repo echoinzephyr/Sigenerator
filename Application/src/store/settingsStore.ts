@@ -174,7 +174,7 @@ export const settingsSchema = z.object({
   uiFont: z.string().min(1).default(defaultSettings.uiFont),
   uiScale: z.union([z.literal(90), z.literal(100), z.literal(110), z.literal(115), z.literal(125)]).default(defaultSettings.uiScale),
   signFontOverrides: z.record(z.string(), z.string()).default({}),
-  defaultDesigner: z.enum(['mainsign', 'wall', 'stasign', 'freeboard']).default(defaultSettings.defaultDesigner),
+  defaultDesigner: z.enum(['mainsign', 'wall', 'stasign', 'gbsign', 'freeboard']).default(defaultSettings.defaultDesigner),
   showGroupDividersByDefault: z.boolean().default(defaultSettings.showGroupDividersByDefault),
   canvasGrid: z.enum(['dots', 'grid', 'none']).default(defaultSettings.canvasGrid),
   snapEnabledByDefault: z.boolean().default(defaultSettings.snapEnabledByDefault),

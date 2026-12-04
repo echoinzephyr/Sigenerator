@@ -2,16 +2,17 @@ import {
   ArrowDown, ArrowUp, Minus, Plus, RotateCcw, Sparkles, Trash2,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { pictograms } from '../../assets/pictograms'
+import { findPictograms, pictograms, pictogramsById, systemFeaturedPictograms } from '../../assets/pictograms'
 import { resolveArrowGeometry } from '../../standards/arrows'
 import type { Direction } from '../../types/document'
 import { StudioViewport } from '../components/StudioViewport'
 import { linesBySystem } from '../data/stationDatabase'
 import {
   block, createWallSign, transitSystemNames, wallSpecMeta,
-  type LineBadgeVariant, type MainSignBlock, type TransitSystem, type WallSignDoc, type WallSpec,
+  type BlockKind, type LineBadgeVariant, type MainSignBlock, type TransitSystem, type WallSignDoc, type WallSpec,
 } from '../types/studio'
 import { WallSignSvg, type WallModuleId } from './WallSignSvg'
+import { instantiateWallSignPreset, wallSignPresets } from './presets'
 
 const dirs: { dir: Direction; label: string }[] = [
   { dir: 'up', label: '向前' },
@@ -42,8 +43,34 @@ export function WallSignEditor({
   const svgRef = useRef<SVGSVGElement>(null)
   const [activeModule, setActiveModule] = useState<WallModuleId>('middle')
   const [zoom, setZoom] = useState(72)
+  const [facilitySearch, setFacilitySearch] = useState('')
+  const [showAllFacilities, setShowAllFacilities] = useState(false)
   const sysLines = linesBySystem(doc.system)
   const activeItems = activeModule === 'middle' ? doc.middleBlocks : activeModule === 'bottom' ? doc.bottomBlocks : []
+  const featured = systemFeaturedPictograms[doc.system]
+  const facilityIds = facilitySearch.trim() || showAllFacilities
+    ? findPictograms(facilitySearch).map((pic) => pic.id)
+    : [...featured, ...wallFacilityIds]
+  const featuredMatches = featured.filter((id) => facilityIds.includes(id))
+
+  function facilityTile(id: string) {
+    const pic = pictogramsById.get(id)
+    if (!pic) return null
+    return <button key={id} className="studio-tile-btn" title={pic.name}
+      onClick={() => pushItem('bottom', block({ type: 'facility', symbolId: id, frame: 'square' }))}>
+      <svg viewBox="0 0 100 100" width={20} height={20} fill="currentColor">
+        {pic.paths.map((entry, idx) => <path key={idx} d={entry.d} fillRule={entry.fillRule} opacity={entry.opacity} />)}
+      </svg>
+      <span>{pic.name}</span>
+    </button>
+  }
+
+  function editItem(index: number, edit: (kind: BlockKind) => void) {
+    onChange((draft) => {
+      const item = (activeModule === 'middle' ? draft.middleBlocks : draft.bottomBlocks)[index]
+      if (item) edit(item.kind)
+    })
+  }
 
   function pushItem(mod: 'middle' | 'bottom', item: MainSignBlock) {
     onChange((draft) => {
@@ -111,6 +138,16 @@ export function WallSignEditor({
       </div>
 
       <div className="studio-subbar-group push">
+        <select className="studio-input-sm" aria-label="快捷墙面预置" value="" onChange={(e) => {
+          const preset = wallSignPresets.find((item) => item.id === e.target.value)
+          if (!preset) return
+          onReplace({ ...instantiateWallSignPreset(preset), id: doc.id })
+          setActiveModule('middle')
+          notify(`已套用预置：${preset.name}`)
+        }}>
+          <option value="" disabled>快捷墙面预置</option>
+          {wallSignPresets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
+        </select>
         {onConvertToFreeboard && <button className="studio-mini-btn accent" onClick={() => onConvertToFreeboard(svgRef.current)}>
           <Sparkles size={13} /> 转入自由画布
         </button>}
@@ -179,19 +216,17 @@ export function WallSignEditor({
               ))}
             </div>
             <div className="studio-sub-label">设施图标</div>
-            <div className="studio-icon-grid cols-4">
-              {wallFacilityIds.map((id) => {
-                const pic = pictograms.find((p) => p.id === id)
-                if (!pic) return null
-                return <button key={id} className="studio-tile-btn" title={pic.name}
-                  onClick={() => pushItem('bottom', block({ type: 'facility', symbolId: id, frame: 'square' }))}>
-                  <svg viewBox="0 0 100 100" width={20} height={20} fill="currentColor">
-                    {pic.paths.map((entry, idx) => <path key={idx} d={entry.d} fillRule={entry.fillRule} opacity={entry.opacity} />)}
-                  </svg>
-                  <span>{pic.name}</span>
-                </button>
-              })}
+            <div className="studio-row-between" style={{ gap: 6 }}>
+              <input className="studio-input-sm" aria-label="搜索设施图标" placeholder={`搜索 ${pictograms.length} 枚图标`} value={facilitySearch}
+                onChange={(e) => setFacilitySearch(e.target.value)} />
+              {!facilitySearch.trim() && <button className="studio-chip" onClick={() => setShowAllFacilities((value) => !value)}>{showAllFacilities ? '仅显示常用' : '显示全部'}</button>}
             </div>
+            {featuredMatches.length > 0 && <>
+              <div className="studio-sub-label">{transitSystemNames[doc.system]} · {featuredMatches.length} 枚专属图标</div>
+              <div className="studio-icon-grid cols-4">{featuredMatches.map(facilityTile)}</div>
+            </>}
+            <div className="studio-icon-grid cols-4" style={{ marginTop: 8 }}>{facilityIds.filter((id) => !featured.includes(id)).map(facilityTile)}</div>
+            {facilityIds.length === 0 && <p className="muted">未找到匹配的图标</p>}
           </div>}
 
           {/* 当前模块内元素列表与直接编辑 */}
@@ -225,6 +260,28 @@ export function WallSignEditor({
                     const target = (activeModule === 'middle' ? d.middleBlocks : d.bottomBlocks)[idx]
                     if (target?.kind.type === 'exit-badge') target.kind.code = e.target.value
                   })} />
+                </div>}
+                {item.kind.type === 'line-badge' && <div className="studio-form-grid">
+                  <label className="studio-field"><span>线路代号</span>
+                    <input value={item.kind.code} onChange={(e) => editItem(idx, (kind) => { if (kind.type === 'line-badge') kind.code = e.target.value })} />
+                  </label>
+                  <label className="studio-field"><span>线路色</span>
+                    <input type="color" value={item.kind.color} onChange={(e) => editItem(idx, (kind) => { if (kind.type === 'line-badge') kind.color = e.target.value })} />
+                  </label>
+                  <label className="studio-field"><span>线路名称</span>
+                    <input value={item.kind.cn} onChange={(e) => editItem(idx, (kind) => { if (kind.type === 'line-badge') kind.cn = e.target.value })} />
+                  </label>
+                  <label className="studio-field"><span>英文</span>
+                    <input value={item.kind.en} onChange={(e) => editItem(idx, (kind) => { if (kind.type === 'line-badge') kind.en = e.target.value })} />
+                  </label>
+                </div>}
+                {item.kind.type === 'transfer-walk' && <div className="studio-form-grid">
+                  <label className="studio-field"><span>步行分钟</span>
+                    <input value={item.kind.minutes} onChange={(e) => editItem(idx, (kind) => { if (kind.type === 'transfer-walk') kind.minutes = e.target.value })} />
+                  </label>
+                  <label className="studio-field"><span>步行距离（米）</span>
+                    <input value={item.kind.distance} onChange={(e) => editItem(idx, (kind) => { if (kind.type === 'transfer-walk') kind.distance = e.target.value })} />
+                  </label>
                 </div>}
               </div>
             ))}

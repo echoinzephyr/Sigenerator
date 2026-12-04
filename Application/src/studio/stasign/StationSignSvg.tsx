@@ -1,6 +1,7 @@
 import type { Ref } from 'react'
 import { fontFamily, mtrLatin } from '../../assets/fonts'
 import { contrastOutline } from '../../renderer/SignSvgRenderer'
+import { resolveArrowGeometry } from '../../standards/arrows'
 import { stationTemplateMeta, type StationSignDoc } from '../types/studio'
 
 function splitEnTwoLines(en: string): [string, string] {
@@ -20,6 +21,23 @@ function inkFor(bg: string) {
   return contrastOutline(bg) === '#151515' ? '#171717' : '#ffffff'
 }
 
+function StationArrow({ standard, direction, x, y, size, color }: {
+  standard: 'shanghai-metro' | 'mtr' | 'jr'; direction: 'left' | 'right' | 'left-right'; x: number; y: number; size: number; color: string
+}) {
+  const { d, rotate } = resolveArrowGeometry(standard, direction)
+  return <g transform={`translate(${x} ${y}) scale(${size / 100})`}>
+    <path d={d} fill={color} transform={rotate === undefined ? undefined : `rotate(${rotate} 50 50)`} />
+  </g>
+}
+
+function JrCode({ x, prefix, num, color }: { x: number; prefix: string; num: string; color: string }) {
+  return <g transform={`translate(${x} 78)`} textAnchor="middle" fontWeight={800}>
+    <rect x={5} y={5} width={96} height={110} rx={12} fill="#ffffff" stroke={color} strokeWidth={10} />
+    <text x={53} y={48} fill="#141923" fontSize={fitText(prefix, 84, 30)}>{prefix}</text>
+    <text x={53} y={96} fill="#141923" fontSize={fitText(num, 84, 42)}>{num}</text>
+  </g>
+}
+
 export function StationSignSvg({
   doc, svgRef,
 }: {
@@ -29,6 +47,109 @@ export function StationSignSvg({
   const meta = stationTemplateMeta[doc.template]
   const { width: w, height: h } = meta
   const font = fontFamily('', meta.system === 'mtr' ? 'mtr' : meta.system === 'jr' ? 'jr' : 'shanghai-metro', 'modern', meta.system === 'beijing' ? 'beijing' : undefined)
+
+  const transfers = (center: number, y: number, size: number) => {
+    const gap = 7
+    const step = size + gap
+    const totalWidth = doc.transferColors.length * step - gap
+    return doc.transferColors.map((color, i) => {
+      const code = doc.transferCodes?.[i] ?? ''
+      return <g key={i} transform={`translate(${center - totalWidth / 2 + i * step} ${y})`}>
+        <rect width={size} height={size} rx={3} fill={color} />
+        <text x={size / 2} y={size * 0.73} fontSize={fitText(code, size - 6, size * 0.57)} fontWeight={800} textAnchor="middle" fill={inkFor(color)}>{code}</text>
+      </g>
+    })
+  }
+
+  if (doc.template === 'sh-wall-name') {
+    const dark = doc.wallTone !== 'white'
+    const fg = dark ? '#ffffff' : '#1c2026'
+    return <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={doc.name}>
+      <title>{doc.name}</title>
+      <rect width={w} height={h} fill={dark ? '#24272c' : '#ffffff'} />
+      <rect width={w} height={18} fill={doc.primaryColor} />
+      {doc.multiBranch && <rect y={18} width={w} height={8} fill={doc.secondaryColor} />}
+      <g fontFamily={font} textAnchor="middle" fill={fg}>
+        <rect x={38} y={58} width={96} height={83} rx={8} fill={doc.primaryColor} />
+        <text x={86} y={109} fill={inkFor(doc.primaryColor)} fontSize={fitText(doc.primaryLineCode, 80, 44)} fontWeight={800}>{doc.primaryLineCode}</text>
+        <text x={w / 2} y={132} fontSize={fitText(doc.stationCn, w - 300, 94)} fontWeight={800}>{doc.stationCn}</text>
+        <text x={w / 2} y={187} fontSize={fitText(doc.stationEn, w - 160, 46, false)} fontWeight={600}>{doc.stationEn}</text>
+        {transfers(w / 2, 218, 40)}
+      </g>
+      <rect y={h - 9} width={w} height={9} fill={doc.primaryColor} />
+    </svg>
+  }
+
+  if (doc.template === 'sh-psd-strip') {
+    const stations = [doc.routeStartCn ?? '', doc.prevCn, doc.stationCn, doc.isTerminus ? '' : doc.nextBranches[0].stationCn, doc.isTerminus ? '' : doc.routeEndCn ?? '']
+    if (doc.direction === 'left') stations.reverse()
+    return <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={doc.name}>
+      <title>{doc.name}</title>
+      <rect width={w} height={h} fill="#ffffff" />
+      <rect width={w} height={12} fill={doc.primaryColor} />
+      <g fontFamily={font}>
+        <text x={38} y={58} fontSize={25} fontWeight={800} fill="#141923">{doc.primaryLineName}</text>
+        <text x={w / 2} y={58} textAnchor="middle" fontSize={fitText(doc.stationEn, 480, 23, false)} fontWeight={600} fill="#4b5563">{doc.stationEn}</text>
+        <rect x={105} y={139} width={w - 210} height={12} rx={6} fill={doc.primaryColor} />
+        {stations.map((name, i) => {
+          const x = 150 + i * 200
+          const active = i === 2
+          return <g key={i}>
+            <circle cx={x} cy={145} r={active ? 15 : 10} fill={active ? doc.primaryColor : '#ffffff'} stroke={active ? '#1c2026' : doc.primaryColor} strokeWidth={4} />
+            <text x={x} y={112} textAnchor="middle" fontSize={fitText(name, 182, active ? 34 : 25)} fontWeight={active ? 800 : 600} fill="#141923">{name}</text>
+          </g>
+        })}
+        {transfers(w / 2, 181, 30)}
+      </g>
+      {doc.direction !== 'right' && !doc.isTerminus && <StationArrow standard="shanghai-metro" direction="left" x={38} y={121} size={48} color="#141923" />}
+      {doc.direction !== 'left' && !doc.isTerminus && <StationArrow standard="shanghai-metro" direction="right" x={w - 86} y={121} size={48} color="#141923" />}
+    </svg>
+  }
+
+  if (doc.template === 'mtr-platform-strip' || doc.template === 'jr-hanging-band') {
+    const mtr = doc.template === 'mtr-platform-strip'
+    const number = doc.platformNumber ?? (mtr ? '1' : '4')
+    const arrowDirection = doc.direction === 'both' ? 'left-right' : doc.direction
+    const next = doc.nextBranches[0]
+    const destination = doc.isTerminus ? '終點站' : `往 ${next.stationCn}`
+    const destinationEn = doc.isTerminus ? 'Terminus' : `To ${next.stationEn}`
+    return <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={doc.name}>
+      <title>{doc.name}</title>
+      <rect width={w} height={h} fill={mtr ? '#00204a' : '#24272c'} />
+      <rect y={h - 14} width={w} height={14} fill={doc.primaryColor} />
+      <g fontFamily={font} fill="#ffffff">
+        {mtr ? <>
+          <circle cx={119} cy={114} r={78} fill={doc.primaryColor} stroke="#ffffff" strokeWidth={5} />
+          <text x={119} y={118} textAnchor="middle" dominantBaseline="central" fontFamily={mtrLatin}
+            fontSize={fitText(number, 128, 96)} fontWeight={800} fill={inkFor(doc.primaryColor)}>{number}</text>
+          <text x={238} y={99} fontSize={fitText(destination, 520, 60)} fontWeight={800}>{destination}</text>
+          <text x={238} y={145} fontSize={fitText(destinationEn, 520, 33, false)} fontFamily={mtrLatin}>{destinationEn}</text>
+          <text x={238} y={198} fontSize={fitText(doc.primaryLineName, 520, 23)}>{doc.primaryLineName}</text>
+        </> : <>
+          <rect width={194} height={h - 14} fill={doc.primaryColor} />
+          <g fill={inkFor(doc.primaryColor)} textAnchor="middle" fontWeight={800}>
+            <text x={97} y={165} fontSize={fitText(number, 160, 120)}>{number}</text>
+            <text x={97} y={216} fontSize={27}>番線</text>
+          </g>
+          <g textAnchor="middle">
+            <text x={617} y={54} fontSize={fitText(doc.ruby, 640, 24)}>{doc.ruby}</text>
+            <text x={617} y={126} fontSize={fitText(doc.stationCn, 640, 68)} fontWeight={800}>{doc.stationCn}</text>
+            <text x={617} y={174} fontSize={fitText(doc.stationEn, 640, 32, false)}>{doc.stationEn}</text>
+          </g>
+          <path d={`M218 205H${w - 24}`} stroke={doc.primaryColor} strokeWidth={3} />
+          <text x={280} y={247} fontSize={fitText(doc.prevCn, 260, 27)}>{doc.prevCn}</text>
+          <text x={280} y={275} fontSize={fitText(doc.prevEn, 260, 19, false)}>{doc.prevEn}</text>
+          {!doc.isTerminus && <g textAnchor="end">
+            <text x={w - 90} y={247} fontSize={fitText(next.stationCn, 260, 27)}>{next.stationCn}</text>
+            <text x={w - 90} y={275} fontSize={fitText(next.stationEn, 260, 19, false)}>{next.stationEn}</text>
+          </g>}
+        </>}
+      </g>
+      {mtr && !doc.isTerminus && <StationArrow standard="mtr" direction={arrowDirection} x={w - 166} y={58} size={112} color="#ffffff" />}
+      {!mtr && doc.direction !== 'right' && <StationArrow standard="jr" direction="left" x={225} y={230} size={40} color="#ffffff" />}
+      {!mtr && doc.direction !== 'left' && !doc.isTerminus && <StationArrow standard="jr" direction="right" x={w - 70} y={230} size={40} color="#ffffff" />}
+    </svg>
+  }
 
   // ══════════════ 1. 北京地铁站名站牌 (1:1 复刻 Central Go，支持多交路双色带 & 终点站) ══════════════
   if (doc.template === 'bj-standard') {
@@ -192,8 +313,10 @@ export function StationSignSvg({
 
   // ══════════════ 4. 港铁 MTR 马赛克站名牌 ══════════════
   if (doc.template === 'mtr-mosaic') {
-    const ink = inkFor(doc.primaryColor)
-    const cnSize = fitText(doc.stationCn, w - 160, 118)
+    const background = doc.stationColor ?? doc.primaryColor
+    const ink = inkFor(background)
+    const cnSpacing = doc.stationCn.length <= 4 ? 18 : 9
+    const cnSize = fitText(doc.stationCn, w - 100 - cnSpacing * doc.stationCn.length, 118)
     const enSize = fitText(doc.stationEn, w - 180, 44, false)
     const patternId = `mtr-tile-${doc.id.slice(0, 8)}`
     const next = doc.nextBranches[0]
@@ -201,19 +324,19 @@ export function StationSignSvg({
       <title>{doc.name}</title>
       <defs>
         <pattern id={patternId} width="24" height="24" patternUnits="userSpaceOnUse">
-          <rect width="24" height="24" fill={doc.primaryColor} />
+          <rect width="24" height="24" fill={background} />
           <rect x="1" y="1" width="10" height="10" fill="rgba(255,255,255,0.06)" />
           <rect x="13" y="13" width="10" height="10" fill="rgba(0,0,0,0.08)" />
           <path d="M0 12 H24 M12 0 V24 M0 24 H24 M24 0 V24" stroke="rgba(0,0,0,0.16)" strokeWidth="1" />
         </pattern>
       </defs>
-      <rect width={w} height={h} fill={doc.mosaic ? `url(#${patternId})` : doc.primaryColor} />
+      <rect width={w} height={h} fill={doc.mosaic ? `url(#${patternId})` : background} />
       {/* 顶部和底部微光泽边条 */}
       <rect width={w} height={12} fill="rgba(0,0,0,0.18)" />
       <rect y={h - 68} width={w} height={68} fill="rgba(0,0,0,0.28)" />
 
       <g textAnchor="middle">
-        <text x={w / 2} y={196} fill={ink} fontFamily={font} fontSize={cnSize} fontWeight={800} letterSpacing={18}>{doc.stationCn}</text>
+        <text x={w / 2} y={196} fill={ink} fontFamily={font} fontSize={cnSize} fontWeight={800} letterSpacing={cnSpacing}>{doc.stationCn}</text>
         <text x={w / 2} y={272} fill={ink} fontFamily={mtrLatin} fontSize={enSize} fontWeight={600} letterSpacing={2}>{doc.stationEn}</text>
       </g>
 
@@ -230,6 +353,8 @@ export function StationSignSvg({
 
   // ══════════════ 5. JR 东日本站名标 (駅名標) ══════════════
   if (doc.template === 'jr-east') {
+    const hasSecondCode = Boolean(doc.secondaryCodePrefix || doc.secondaryCodeNum)
+    const center = hasSecondCode ? w / 2 : w / 2 + 24
     const cnSize = fitText(doc.stationCn, 540, 84)
     const next = doc.nextBranches[0]
     const codeText = doc.stationCodePrefix || 'JY'
@@ -240,18 +365,21 @@ export function StationSignSvg({
       <rect x={2} y={2} width={w - 4} height={h - 4} rx={7} fill="none" stroke="#d0d7e2" strokeWidth={3} />
 
       {/* 粗框 JR 车站编号 */}
-      <g transform="translate(88 78)" fontFamily={font} textAnchor="middle" fontWeight={800}>
-        <rect x={5} y={5} width={96} height={110} rx={12} fill="#ffffff" stroke={doc.primaryColor} strokeWidth={10} />
-        <text x={53} y={48} fill="#141923" fontSize={30}>{codeText}</text>
-        <text x={53} y={96} fill="#141923" fontSize={42}>{codeNum}</text>
+      <g fontFamily={font}>
+        <JrCode x={88} prefix={codeText} num={codeNum} color={doc.primaryColor} />
+        {hasSecondCode && <JrCode x={w - 194} prefix={doc.secondaryCodePrefix ?? ''} num={doc.secondaryCodeNum ?? ''} color={doc.secondaryColor} />}
+        {doc.cityZoneMarks?.slice(0, 4).map((mark, i) => <g key={i} transform={`translate(${88 + i * 31} 215)`}>
+          <rect width={25} height={25} fill={mark === '山' ? '#141923' : '#ffffff'} stroke="#141923" strokeWidth={2} />
+          <text x={12.5} y={19} fill={mark === '山' ? '#ffffff' : '#141923'} fontSize={fitText(mark, 22, 17)} fontWeight={800} textAnchor="middle">{mark}</text>
+        </g>)}
       </g>
 
       {/* 居中振假名 + 汉字 + 罗马音 + 中韩副标 */}
       <g fontFamily={font} textAnchor="middle">
-        {doc.ruby && <text x={w / 2 + 24} y={66} fill="#374151" fontSize={22} fontWeight={700} letterSpacing={4}>{doc.ruby}</text>}
-        <text x={w / 2 + 24} y={156} fill="#141923" fontSize={cnSize} fontWeight={800}>{doc.stationCn}</text>
-        <text x={w / 2 + 24} y={204} fill="#141923" fontSize={30} fontWeight={700}>{doc.stationEn}</text>
-        {doc.extraTranslation && <text x={w / 2 + 24} y={238} fill="#6b7280" fontSize={18} fontWeight={600}>{doc.extraTranslation}</text>}
+        {doc.ruby && <text x={center} y={66} fill="#374151" fontSize={22} fontWeight={700} letterSpacing={4}>{doc.ruby}</text>}
+        <text x={center} y={156} fill="#141923" fontSize={cnSize} fontWeight={800}>{doc.stationCn}</text>
+        <text x={center} y={204} fill="#141923" fontSize={fitText(doc.stationEn, 540, 30, false)} fontWeight={700}>{doc.stationEn}</text>
+        {doc.extraTranslation && <text x={center} y={238} fill="#6b7280" fontSize={18} fontWeight={600}>{doc.extraTranslation}</text>}
       </g>
 
       {/* 横贯色带 + 绿底中央色块 + 箭头三角 */}

@@ -17,13 +17,10 @@ export const templatesById = new Map(templates.map((template) => [template.id, t
 
 function layout(template: Template, params: TemplateParams) {
   const values = Object.fromEntries(template.fields.map(({ key, value }) => [key, String(params[key] ?? value)]))
-  const boardStyle = { ...template.board }
-  if (template.id === 'mtr-mosaic') {
-    boardStyle.color = mtrColors[values.line] ?? template.board.color
-    boardStyle.mosaic = values.mosaic === 'true'
-  }
+  const boardOverrides = template.boardOverrides?.(values)
+  const boardStyle = { ...template.board, ...boardOverrides }
   const nodes = template.layout(values).map((node) => ({ ...node, locked: true }))
-  return { nodes, boardStyle }
+  return { nodes, boardStyle, boardOverrides }
 }
 
 export function instantiateTemplate(template: Template, forPreview = false): SignDocument {
@@ -31,6 +28,7 @@ export function instantiateTemplate(template: Template, forPreview = false): Sig
   const doc = createDocument(template.name, template.standard)
   const blocksWidth = template.standard === 'minecraft' ? Math.max(1, Math.round(template.size[0] / 128)) : doc.blocksWidth
   const blocksHeight = template.standard === 'minecraft' ? Math.max(1, Math.round(template.size[1] / 128)) : doc.blocksHeight
+  const { nodes, boardStyle } = layout(template, params)
   return {
     ...doc,
     id: forPreview ? 'preview-' + template.id : doc.id,
@@ -38,7 +36,7 @@ export function instantiateTemplate(template: Template, forPreview = false): Sig
     height: template.size[1],
     blocksWidth,
     blocksHeight,
-    ...layout(template, params),
+    nodes, boardStyle,
     templateBinding: { templateId: template.id, params, lockedLayout: true },
   }
 }
@@ -52,10 +50,7 @@ export function setTemplateParameter(doc: SignDocument, key: string, value: stri
   binding.params[key] = value
   const updated = layout(template, binding.params)
   doc.nodes = [...updated.nodes.map((node) => ({ ...node, x: node.x + (binding.offsetX ?? 0), y: node.y + (binding.offsetY ?? 0) })), ...overlay]
-  if (template.id === 'mtr-mosaic') {
-    doc.boardStyle.color = updated.boardStyle.color
-    doc.boardStyle.mosaic = updated.boardStyle.mosaic
-  }
+  Object.assign(doc.boardStyle, updated.boardOverrides)
 }
 
 export function detachTemplate(doc: SignDocument) {

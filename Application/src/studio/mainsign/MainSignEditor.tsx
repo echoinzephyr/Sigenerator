@@ -6,14 +6,14 @@ import {
   Sparkles, SplitSquareVertical, Trash2, Upload, X,
 } from 'lucide-react'
 import { useMemo, useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent } from 'react'
-import { pictograms } from '../../assets/pictograms'
+import { findPictograms, pictograms, systemFeaturedPictograms, type Pictogram } from '../../assets/pictograms'
 import { resolveArrowGeometry } from '../../standards/arrows'
 import { useSettings } from '../../store/settingsStore'
 import type { Direction } from '../../types/document'
 import { StudioViewport } from '../components/StudioViewport'
 import { linesBySystem, stationDatabase, type StationPresetRecord } from '../data/stationDatabase'
 import {
-  block, boardSizePresets, signThemeLabels, transitSystemNames, uid,
+  block, boardSizePresets, jrTrainTypes, signThemeLabels, transitSystemNames, uid,
   type BlockKind, type BoardSizePreset, type GroupAlign, type LineBadgeVariant, type MainSignBlock,
   type MainSignDoc, type SignThemeMode, type TransitSystem,
 } from '../types/studio'
@@ -43,6 +43,7 @@ const variantLabels: { id: LineBadgeVariant; label: string }[] = [
   { id: 'bj-classic', label: '北京经典' },
   { id: 'bj-ribbon', label: '启元色带' },
 ]
+const jrServices = Object.keys(jrTrainTypes) as (keyof typeof jrTrainTypes)[]
 
 function defaultVariantFor(system: TransitSystem): LineBadgeVariant {
   return system === 'shanghai' ? 'sh-square' : system === 'mtr' ? 'mtr-pill' : system === 'jr' ? 'jr-code' : 'bj-classic'
@@ -134,11 +135,10 @@ export function MainSignEditor({ doc, onChange, onReplace, onConvertToFreeboard,
     return sysLines.filter((l) => l.code.toLowerCase().includes(q) || l.cn.toLowerCase().includes(q) || l.en.toLowerCase().includes(q))
   }, [sysLines, search])
 
-  const filteredPictograms = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return pictograms
-    return pictograms.filter((p) => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || p.id.toLowerCase().includes(q))
-  }, [search])
+  const matchingPictograms = useMemo(() => findPictograms(search), [search])
+  const featuredIds = systemFeaturedPictograms[doc.system]
+  const featuredPictograms = featuredIds.flatMap((id) => matchingPictograms.filter((pic) => pic.id === id))
+  const otherPictograms = matchingPictograms.filter((pic) => !featuredIds.includes(pic.id))
 
   const filteredPresets = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -159,6 +159,17 @@ export function MainSignEditor({ doc, onChange, onReplace, onConvertToFreeboard,
       appendBlockToFace(draft.faces[draft.activeFaceIndex], newBlock)
     })
     setSelected({ blockId: newBlock.id, groupId: face.groups.at(-1)?.id ?? '' })
+  }
+
+  function facilityTile(pic: Pictogram) {
+    const kind: BlockKind = { type: 'facility', symbolId: pic.id, frame: facilityFrame, bgColor: facilityBg }
+    return <button key={pic.id} className="studio-tile-btn" title={pic.name}
+      draggable onDragStart={startPaletteDrag(kind)} onClick={() => addBlock(block(kind))}>
+      <svg viewBox="0 0 100 100" width={22} height={22} fill="currentColor">
+        {pic.paths.map((entry, idx) => <path key={idx} d={entry.d} fillRule={entry.fillRule} opacity={entry.opacity} />)}
+      </svg>
+      <span>{pic.name}</span>
+    </button>
   }
 
   function computeDropIndex(clientX: number): number {
@@ -442,7 +453,7 @@ export function MainSignEditor({ doc, onChange, onReplace, onConvertToFreeboard,
           <section className="studio-acc">
             <button className="studio-acc-hd" onClick={() => toggleLeft('exits')}>
               {openLeft.exits ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-              <span>出口标与分隔元素</span>
+              <span>出口、月台与导向标签</span>
             </button>
             {openLeft.exits && <div className="studio-acc-bd">
               <div className="studio-chip-row">
@@ -461,6 +472,14 @@ export function MainSignEditor({ doc, onChange, onReplace, onConvertToFreeboard,
                   onClick={() => addBlock(block({ type: 'ribbon-tag', label: '出站', en: 'Exit', color: '#ffd100', textMode: 'dark' }))}>
                   启元色块
                 </button>
+              </div>
+              <div className="studio-chip-row" style={{ marginTop: 6 }}>
+                {([
+                  ...(doc.system === 'mtr' ? [['圆形月台号', { type: 'mtr-platform-circle', code: '1' }]] : []),
+                  ...(doc.system === 'jr' ? jrServices.map((service) => [service, { type: 'jr-train-type', service }]) : []),
+                  ['换乘步行', { type: 'transfer-walk', minutes: '3', distance: '180' }],
+                ] as [string, BlockKind][]).map(([label, kind]) => <button key={label} className="studio-chip" draggable
+                  onDragStart={startPaletteDrag(kind)} onClick={() => addBlock(block(kind))}>{label}</button>)}
               </div>
               <div className="studio-chip-row" style={{ marginTop: 6 }}>
                 {([
@@ -514,12 +533,12 @@ export function MainSignEditor({ doc, onChange, onReplace, onConvertToFreeboard,
             </div>}
           </section>
 
-          {/* 5. 车站设施 (104 纯矢量图标) */}
+          {/* 5. 车站设施 */}
           <section className="studio-acc">
             <button className="studio-acc-hd" onClick={() => toggleLeft('facilities')}>
               {openLeft.facilities ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
               <span>车站与公服设施</span>
-              <span className="studio-acc-count">{filteredPictograms.length}</span>
+              <span className="studio-acc-count">{matchingPictograms.length}</span>
             </button>
             {openLeft.facilities && <div className="studio-acc-bd">
               <div className="studio-chip-row" style={{ marginBottom: 6 }}>
@@ -530,20 +549,15 @@ export function MainSignEditor({ doc, onChange, onReplace, onConvertToFreeboard,
                 ))}
                 {facilityFrame === 'color-square' && <input type="color" value={facilityBg} onChange={(e) => setFacilityBg(e.target.value)} style={{ width: 24, height: 22, padding: 0, border: 'none', background: 'none' }} />}
               </div>
-              <div className="studio-icon-grid cols-4">
-                {filteredPictograms.slice(0, 48).map((pic) => {
-                  const kind: BlockKind = { type: 'facility', symbolId: pic.id, frame: facilityFrame, bgColor: facilityBg }
-                  return <button key={pic.id} className="studio-tile-btn" title={pic.name}
-                    draggable onDragStart={startPaletteDrag(kind)}
-                    onClick={() => addBlock(block(kind))}>
-                    <svg viewBox="0 0 100 100" width={22} height={22} fill="currentColor">
-                      {pic.paths.map((entry, idx) => <path key={idx} d={entry.d} fillRule={entry.fillRule} opacity={entry.opacity} />)}
-                    </svg>
-                    <span>{pic.name}</span>
-                  </button>
-                })}
-              </div>
-              {filteredPictograms.length > 48 && <p className="muted" style={{ fontSize: 11, margin: '6px 0 0' }}>已显示前 48 项，输入关键词可检索全部 {pictograms.length} 枚纯矢量设施符号</p>}
+              {featuredPictograms.length > 0 && <>
+                <div className="studio-sub-label">{transitSystemNames[doc.system]} · {featuredPictograms.length} 枚专属图标</div>
+                <div className="studio-icon-grid cols-4">{featuredPictograms.map(facilityTile)}</div>
+              </>}
+              {otherPictograms.length > 0 && <div className="studio-icon-grid cols-4" style={{ marginTop: 8 }}>
+                {(search.trim() ? otherPictograms : otherPictograms.slice(0, 48)).map(facilityTile)}
+              </div>}
+              {!search.trim() && otherPictograms.length > 48 && <p className="muted" style={{ fontSize: 11, margin: '6px 0 0' }}>在左栏搜索全部 {pictograms.length} 枚图标</p>}
+              {matchingPictograms.length === 0 && <p className="muted">未找到匹配的图标</p>}
             </div>}
           </section>
 
@@ -888,15 +902,14 @@ export function MainSignEditor({ doc, onChange, onReplace, onConvertToFreeboard,
   </div>
 }
 
-function BlockEditModal({
-  item, system, onClose, onUpdate,
-}: {
+interface BlockEditProps {
   item: MainSignBlock
   system: TransitSystem
   onClose: () => void
   onUpdate: (updater: (target: MainSignBlock) => void) => void
-}) {
-  const k = item.kind
+}
+
+function BlockEditModal({ item, system, onClose, onUpdate }: BlockEditProps) {
   return <div className="studio-modal-backdrop" onClick={onClose}>
     <div className="studio-modal narrow" onClick={(e) => e.stopPropagation()}>
       <header className="dialog-header">
@@ -904,6 +917,18 @@ function BlockEditModal({
         <button onClick={onClose}><X size={16} /></button>
       </header>
       <div className="studio-modal-body">
+        <BlockEditFields item={item} system={system} onClose={onClose} onUpdate={onUpdate} />
+      </div>
+      <footer className="dialog-footer">
+        <button className="action primary" onClick={onClose}>完成</button>
+      </footer>
+    </div>
+  </div>
+}
+
+function BlockEditFields({ item, system, onClose, onUpdate }: BlockEditProps) {
+  const k = item.kind
+  return <>
         {k.type === 'text' && <div className="studio-form-grid single">
           <label className="studio-field"><span>文本排版</span>
             <select value={k.layout} onChange={(e) => onUpdate((b) => { if (b.kind.type === 'text') b.kind.layout = e.target.value as typeof k.layout })}>
@@ -1026,6 +1051,44 @@ function BlockEditModal({
           </label>
         </div>}
 
+        {k.type === 'mtr-platform-circle' && <div className="studio-form-grid">
+          <label className="studio-field"><span>月台编号</span>
+            <input value={k.code} onChange={(e) => onUpdate((b) => { if (b.kind.type === 'mtr-platform-circle') b.kind.code = e.target.value })} />
+          </label>
+          <label className="studio-field"><span>圆形底色</span>
+            <input type="color" value={k.color ?? '#0071ce'} onChange={(e) => onUpdate((b) => { if (b.kind.type === 'mtr-platform-circle') b.kind.color = e.target.value })} />
+          </label>
+        </div>}
+
+        {k.type === 'jr-train-type' && <div className="studio-form-grid single">
+          <label className="studio-field"><span>列車種別</span>
+            <select value={k.service} onChange={(e) => onUpdate((b) => {
+              if (b.kind.type === 'jr-train-type') b.kind.service = e.target.value as typeof k.service
+            })}>
+              {jrServices.map((service) => <option key={service}>{service}</option>)}
+            </select>
+          </label>
+          <label className="studio-field"><span>英文種別</span>
+            <input value={k.en ?? jrTrainTypes[k.service].en} onChange={(e) => onUpdate((b) => { if (b.kind.type === 'jr-train-type') b.kind.en = e.target.value })} />
+          </label>
+          <label className="studio-field"><span>种别色</span>
+            <input type="color" value={k.color ?? jrTrainTypes[k.service].color} onChange={(e) => onUpdate((b) => { if (b.kind.type === 'jr-train-type') b.kind.color = e.target.value })} />
+          </label>
+        </div>}
+
+        {k.type === 'transfer-walk' && <div className="studio-form-grid single">
+          <label className="studio-field"><span>步行时间（分钟）</span>
+            <input value={k.minutes} onChange={(e) => onUpdate((b) => { if (b.kind.type === 'transfer-walk') b.kind.minutes = e.target.value })} />
+          </label>
+          <label className="studio-field"><span>步行距离（米）</span>
+            <input value={k.distance} onChange={(e) => onUpdate((b) => { if (b.kind.type === 'transfer-walk') b.kind.distance = e.target.value })} />
+          </label>
+          <label className="studio-field"><span>标签颜色</span>
+            <input type="color" value={k.color ?? '#ffffff'} onChange={(e) => onUpdate((b) => { if (b.kind.type === 'transfer-walk') b.kind.color = e.target.value })} />
+          </label>
+          {k.color && <button className="studio-chip" onClick={() => onUpdate((b) => { if (b.kind.type === 'transfer-walk') delete b.kind.color })}>使用主题文字色</button>}
+        </div>}
+
         {k.type === 'vertical-split' && <div className="studio-form-grid single">
           <label className="studio-field"><span>上下高度比例</span>
             <select value={k.ratio} onChange={(e) => onUpdate((b) => { if (b.kind.type === 'vertical-split') b.kind.ratio = e.target.value as typeof k.ratio })}>
@@ -1058,27 +1121,34 @@ function BlockEditModal({
                   })}>+设施</button>
                 </div>
               </div>
-              {items.map((child, idx) => (
-                <div key={child.id} className="studio-split-item-row">
-                  {child.kind.type === 'text' ? <>
-                    <input value={child.kind.cn} placeholder="中文" onChange={(e) => onUpdate((b) => {
+              {items.map((child, idx) => {
+                const updateChild = (update: (target: MainSignBlock) => void) => onUpdate((b) => {
+                  if (b.kind.type !== 'vertical-split') return
+                  const target = (slot === 'top' ? b.kind.topItems : b.kind.bottomItems).find((entry) => entry.id === child.id)
+                  if (target) update(target)
+                })
+                return <div key={child.id}>
+                  <div className="studio-split-item-row">
+                    {child.kind.type === 'text' ? <>
+                      <input value={child.kind.cn} placeholder="中文" onChange={(e) => updateChild((target) => {
+                        if (target.kind.type === 'text') target.kind.cn = e.target.value
+                      })} />
+                      <input value={child.kind.en} placeholder="英文" onChange={(e) => updateChild((target) => {
+                        if (target.kind.type === 'text') target.kind.en = e.target.value
+                      })} />
+                    </> : <span className="muted" style={{ fontSize: 12, flex: 1 }}>{child.kind.type === 'line-badge' ? `线路标 ${child.kind.cn}` : child.kind.type === 'facility' ? `设施 ${child.kind.symbolId}` : child.kind.type}</span>}
+                    <button className="studio-chip" aria-label="删除分栏元素" onClick={() => onUpdate((b) => {
                       if (b.kind.type !== 'vertical-split') return
-                      const target = (slot === 'top' ? b.kind.topItems : b.kind.bottomItems)[idx]
-                      if (target?.kind.type === 'text') target.kind.cn = e.target.value
-                    })} />
-                    <input value={child.kind.en} placeholder="英文" onChange={(e) => onUpdate((b) => {
-                      if (b.kind.type !== 'vertical-split') return
-                      const target = (slot === 'top' ? b.kind.topItems : b.kind.bottomItems)[idx]
-                      if (target?.kind.type === 'text') target.kind.en = e.target.value
-                    })} />
-                  </> : <span className="muted" style={{ fontSize: 12, flex: 1 }}>{child.kind.type === 'line-badge' ? `线路标 ${child.kind.cn}` : child.kind.type === 'facility' ? `设施 ${child.kind.symbolId}` : child.kind.type}</span>}
-                  <button className="studio-chip" onClick={() => onUpdate((b) => {
-                    if (b.kind.type !== 'vertical-split') return
-                    const arr = slot === 'top' ? b.kind.topItems : b.kind.bottomItems
-                    arr.splice(idx, 1)
-                  })}><Trash2 size={12} /></button>
+                      const arr = slot === 'top' ? b.kind.topItems : b.kind.bottomItems
+                      arr.splice(idx, 1)
+                    })}><Trash2 size={12} /></button>
+                  </div>
+                  <details className="studio-split-editor-box">
+                    <summary>编辑属性</summary>
+                    <BlockEditFields item={child} system={system} onClose={onClose} onUpdate={updateChild} />
+                  </details>
                 </div>
-              ))}
+              })}
             </div>
           })}
         </div>}
@@ -1113,10 +1183,5 @@ function BlockEditModal({
             </select>
           </label>
         </div>}
-      </div>
-      <footer className="dialog-footer">
-        <button className="action primary" onClick={onClose}>完成</button>
-      </footer>
-    </div>
-  </div>
+  </>
 }

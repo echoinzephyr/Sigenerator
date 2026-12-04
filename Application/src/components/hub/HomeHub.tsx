@@ -4,16 +4,20 @@ import {
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { SignSvgRenderer } from '../../renderer/SignSvgRenderer'
-import { templates, type Template } from '../../standards/registry'
+import { pictograms } from '../../assets/pictograms'
+import { templates, templatesById, type Template } from '../../standards/registry'
+import { stationDatabase } from '../../studio/data/stationDatabase'
 import { MainSignSvg } from '../../studio/mainsign/MainSignSvg'
+import { GbSignSvg } from '../../studio/gbsign/GbSignSvg'
 import { instantiateMainSignPreset, mainSignPresets } from '../../studio/mainsign/presets'
 import { StationSignSvg } from '../../studio/stasign/StationSignSvg'
 import {
-  createStationSign, createWallSign, isFreeboard, isMainSign, isStationSign, isWallSign,
+  createGbSign, createStationSign, isFreeboard, isGbSign, isMainSign, isStationSign, isWallSign,
   stationTemplateMeta, transitSystemNames,
   type DesignerKind, type StationTemplateId, type StudioDocument,
 } from '../../studio/types/studio'
 import { WallSignSvg } from '../../studio/wall/WallSignSvg'
+import { instantiateWallSignPreset, wallSignPresets } from '../../studio/wall/presets'
 import { standardNames, type StandardId } from '../../types/document'
 import type { RecentProject } from '../../utils/projectFiles'
 import { previews } from '../panels/LeftDrawer'
@@ -34,26 +38,37 @@ interface HubProps {
 const designerCards: { kind: DesignerKind; title: string; badge: string; desc: string; color: string; Icon: typeof Compass }[] = [
   {
     kind: 'mainsign', title: '导向标志设计器', badge: '积木流式引擎', color: '#3b82f6', Icon: Compass,
-    desc: '支持 +/− 自由分组与对齐、纵向分栏、5 种配色、双面板与自定义线路标。',
+    desc: `${mainSignPresets.length} 套预置，支持线路标、月台号、列车种别与步行距离标签。`,
   },
   {
     kind: 'wall', title: '墙面标志设计器', badge: '三模块智能栏', color: '#10b981', Icon: PanelsTopLeft,
-    desc: '顶部箭头 / 中部主区 / 底部设施固定结构，长牌、短白、短彩一键切换。',
+    desc: `${wallSignPresets.length} 套墙牌预置，可编辑行进方向、主信息区与车站设施。`,
   },
   {
     kind: 'stasign', title: '站名站牌设计器', badge: '3 步向导生成', color: '#f59e0b', Icon: TrainFront,
-    desc: '内置四城车站库，支持普通站、终点站与多交路双色带站台，6 套纯矢量规范。',
+    desc: `${Object.keys(stationTemplateMeta).length} 套站牌模板、${stationDatabase.length} 座车站，支持马赛克色与 JR 双站号。`,
   },
   {
-    kind: 'freeboard', title: '国标与自由画布', badge: 'GB 5768 / MC', color: '#8b5cf6', Icon: PenTool,
-    desc: '60 套纯矢量国标/轨交/MC 模板、104 枚实心符号、自由图层与方块切片导出。',
+    kind: 'gbsign', title: '国标道路标志设计器', badge: 'GB 5768.2', color: '#4eb385', Icon: Signpost,
+    desc: '检索国标标志，按设计速度生成牌面，编辑辅助牌和工程尺寸。',
+  },
+  {
+    kind: 'freeboard', title: '自由画布', badge: '图层 / MC', color: '#8b5cf6', Icon: PenTool,
+    desc: `${templates.length} 套模板、${pictograms.length} 枚矢量符号，支持自由图层与方块切片。`,
   },
 ]
+
+const showcaseMainIds = ['ms-sh-longyang-maglev', 'ms-mtr-admiralty-platforms', 'ms-jr-tokyo-shinkansen-gates', 'ms-bj-xzm-10x']
+const showcaseFreeboard = ['sh-ac-car', 'mtr-airport-express', 'jr-departure-board'].flatMap((id) => {
+  const template = templatesById.get(id)
+  return template ? [template] : []
+})
 
 function docKindLabel(doc: StudioDocument) {
   if (isMainSign(doc)) return `导向标志 · ${transitSystemNames[doc.system]}`
   if (isWallSign(doc)) return `墙面标志 · ${transitSystemNames[doc.system]}`
   if (isStationSign(doc)) return `站名站牌 · ${stationTemplateMeta[doc.template].name}`
+  if (isGbSign(doc)) return '国标道路标志 · GB 5768.2-2022'
   return standardNames[doc.standard]
 }
 
@@ -70,18 +85,19 @@ export function HomeHub({ view, collapsed, go, openDesigner, openStudioDoc, open
     meta: stationTemplateMeta[tpl],
     doc: createStationSign(stationTemplateMeta[tpl].name, tpl),
   })), [])
-  const wallPreviewDoc = useMemo(() => createWallSign('上海地铁 · 墙面长牌', 'shanghai'), [])
+  const wallPresetDocs = useMemo(() => wallSignPresets.map((preset) => ({ preset, doc: instantiateWallSignPreset(preset) })), [])
 
   const showcaseItems = useMemo(() => [
-    { id: 'sc-sh', badge: '导向 · 上海地铁', title: '人民广场 · 换乘与出站导向', doc: mainPresetDocs[0].doc },
-    { id: 'sc-mtr', badge: '导向 · 港铁 MTR', title: '中環 · 港島綫/荃灣綫月台吊牌', doc: mainPresetDocs[4].doc },
-    { id: 'sc-jr', badge: '导向 · JR 东日本', title: '東京駅 · 山手線/中央線改札案内', doc: mainPresetDocs[7].doc },
-    { id: 'sc-bj-sta', badge: '站牌 · 多交路双色带', title: '郭公庄 · 房山线 / 9号线双色带站牌', doc: createStationSign('郭公庄 · 站名牌', 'bj-standard') },
-    { id: 'sc-jr-sta', badge: '站牌 · JR 东日本', title: '東 京 · 駅名標 (JY 01)', doc: createStationSign('東 京 · 駅名標', 'jr-east') },
-    { id: 'sc-mtr-sta', badge: '站牌 · 港铁马赛克', title: '中環 · 纸皮石马赛克站名牌', doc: createStationSign('中環 · 站名牌', 'mtr-mosaic') },
-    { id: 'sc-bj-ms', badge: '导向 · 北京地铁', title: '西直门 · 经典蓝底综合导向', doc: mainPresetDocs[10].doc },
-    { id: 'sc-wall', badge: '墙面 · 三模块长牌', title: '人民广场 · 2号线墙面导向长牌', doc: wallPreviewDoc },
-  ], [mainPresetDocs, wallPreviewDoc])
+    ...showcaseMainIds.flatMap((id) => mainPresetDocs.filter(({ preset }) => preset.id === id).map(({ preset, doc }) =>
+      ({ id, badge: `导向 · ${transitSystemNames[preset.system]}`, title: preset.name, doc }))),
+    ...stationPreviewDocs.filter(({ tpl }) => ['sh-psd-strip', 'mtr-mosaic', 'jr-east', 'bj-standard'].includes(tpl)).map(({ tpl, meta, doc }) =>
+      ({ id: tpl, badge: `站牌 · ${transitSystemNames[meta.system]}`, title: meta.name, doc })),
+    ...wallPresetDocs.filter(({ preset }) => preset.system === 'mtr').map(({ preset, doc }) =>
+      ({ id: preset.id, badge: '墙面 · 港铁 MTR', title: preset.name, doc })),
+    { id: 'sc-gb-exit', badge: '国标 · 高速指路', title: '高速出口预告', doc: createGbSign('expressway-42') },
+    { id: 'sc-gb-notice', badge: '国标 · 告示', title: '系安全带', doc: createGbSign('notice-2') },
+    { id: 'sc-gb-road', badge: '国标 · 一般道路指路', title: '多行地点距离', doc: createGbSign('road-guide-8') },
+  ], [mainPresetDocs, stationPreviewDocs, wallPresetDocs])
 
   const availableSubs = templateView && tplScope === 'freeboard' && filter
     ? [...new Set(templates.filter((t) => t.standard === filter).map((t) => t.category ?? '通用'))]
@@ -97,12 +113,15 @@ export function HomeHub({ view, collapsed, go, openDesigner, openStudioDoc, open
     !search.trim() || (preset.name + preset.category + transitSystemNames[preset.system]).toLowerCase().includes(search.trim().toLowerCase()))
   const filteredStationTpls = stationPreviewDocs.filter(({ meta }) =>
     !search.trim() || (meta.name + meta.desc + transitSystemNames[meta.system]).toLowerCase().includes(search.trim().toLowerCase()))
+  const filteredWallPresets = wallPresetDocs.filter(({ preset }) =>
+    (preset.name + transitSystemNames[preset.system]).toLowerCase().includes(search.trim().toLowerCase()))
   const recentResults = recent.filter((item) => item.document.name.toLowerCase().includes(search.trim().toLowerCase()))
 
   const renderThumb = (doc: StudioDocument) => {
     if (isMainSign(doc)) return <MainSignSvg doc={doc} />
     if (isWallSign(doc)) return <WallSignSvg doc={doc} />
     if (isStationSign(doc)) return <StationSignSvg doc={doc} />
+    if (isGbSign(doc)) return <GbSignSvg doc={doc} />
     if (isFreeboard(doc)) return <SignSvgRenderer doc={doc} />
     return null
   }
@@ -158,15 +177,15 @@ export function HomeHub({ view, collapsed, go, openDesigner, openStudioDoc, open
         <div>
           <h1>{templateView ? '全量纯矢量模板库' : 'Sign Generation 设计工作室'}</h1>
           <p>{templateView
-            ? '涵盖轨交导向预置、6 大标准站名牌、墙面三模块及 60 套 GB 5768 / 轨交 / MC 自由模板，全部纯矢量可编辑。'
-            : '四合一轨交与道路标志工作站 —— 覆盖上海地铁、港铁 MTR、JR 东日本、北京地铁与国标 GB 5768.2-2022。'}</p>
+            ? `轨交设计器预置及 ${templates.length} 套可编辑模板。`
+            : '上海地铁、港铁重铁及機場快綫、JR 东日本首都圈、北京地铁与国标道路导视。'}</p>
         </div>
         {!templateView && <button className="studio-mini-btn" onClick={open}><Upload size={14} /> 导入 .sign</button>}
       </header>
 
       {/* 首页：四大专用设计器入口卡片 */}
       {!templateView && <>
-        <section className="studio-designer-grid" aria-label="四大设计器入口">
+        <section className="studio-designer-grid" aria-label="设计器入口">
           {designerCards.map(({ kind, title, badge, desc, color, Icon }) => (
             <button key={kind} className="studio-entry-card" onClick={() => openDesigner(kind)}>
               <div className="studio-entry-top">
@@ -183,9 +202,9 @@ export function HomeHub({ view, collapsed, go, openDesigner, openStudioDoc, open
         </section>
 
         {/* 四城实时矢量示范作品 */}
-        <section aria-label="四城示范作品">
+        <section aria-label="示范作品">
           <header className="section-heading">
-            <h2><Signpost size={15} /> 四城精选示范作品（点击直接进入对应设计器编辑）</h2>
+            <h2><Signpost size={15} /> 示范作品</h2>
             <button onClick={() => { go('templates'); setTplScope('studio'); setSearch('') }}>
               浏览全部模板与预置 <ArrowRight size={14} />
             </button>
@@ -195,6 +214,12 @@ export function HomeHub({ view, collapsed, go, openDesigner, openStudioDoc, open
               <button key={item.id} className="template-card" onClick={() => openStudioDoc(structuredClone(item.doc))}>
                 <div className="template-preview">{renderThumb(item.doc)}</div>
                 <div className="template-info"><small>{item.badge}</small><strong>{item.title}</strong><ArrowRight size={15} /></div>
+              </button>
+            ))}
+            {showcaseFreeboard.map((template) => (
+              <button key={template.id} className="template-card" onClick={() => useTemplate(template)}>
+                <div className="template-preview"><SignSvgRenderer doc={previews.get(template.id)!} /></div>
+                <div className="template-info"><small>自由画布 · {standardNames[template.standard]}</small><strong>{template.name}</strong><ArrowRight size={15} /></div>
               </button>
             ))}
           </div>
@@ -221,7 +246,7 @@ export function HomeHub({ view, collapsed, go, openDesigner, openStudioDoc, open
         <div className="hub-filters">
           <div className="filter-options">
             <button className={tplScope === 'studio' ? 'active' : ''} onClick={() => setTplScope('studio')}>
-              轨交专用设计器预置 ({mainSignPresets.length + stationPreviewDocs.length + 1})
+              轨交专用设计器预置 ({mainSignPresets.length + stationPreviewDocs.length + wallPresetDocs.length})
             </button>
             <button className={tplScope === 'freeboard' ? 'active' : ''} onClick={() => setTplScope('freeboard')}>
               国标与自由画布模板 ({templates.length})
@@ -245,7 +270,7 @@ export function HomeHub({ view, collapsed, go, openDesigner, openStudioDoc, open
           </div>
 
           <div style={{ marginBottom: 24 }}>
-            <header className="section-heading"><h2>六大标准站名站牌模板 <span className="muted mono">({filteredStationTpls.length})</span></h2></header>
+            <header className="section-heading"><h2>站名站牌模板 <span className="muted mono">({filteredStationTpls.length})</span></h2></header>
             <div className="template-grid">
               {filteredStationTpls.map(({ tpl, meta, doc }) => (
                 <button key={tpl} className="template-card" onClick={() => openStudioDoc(createStationSign(meta.name, tpl))}>
@@ -260,15 +285,14 @@ export function HomeHub({ view, collapsed, go, openDesigner, openStudioDoc, open
           </div>
 
           <div>
-            <header className="section-heading"><h2>墙面三模块标志</h2></header>
+            <header className="section-heading"><h2>墙面标志预置 <span className="muted mono">({filteredWallPresets.length})</span></h2></header>
             <div className="template-grid">
-              {(['shanghai', 'mtr', 'jr', 'beijing'] as const).map((sys) => {
-                const wDoc = createWallSign(`${transitSystemNames[sys]} · 墙面导向牌`, sys)
-                return <button key={sys} className="template-card" onClick={() => openStudioDoc(wDoc)}>
-                  <div className="template-preview"><WallSignSvg doc={wDoc} /></div>
-                  <div className="template-info"><small>{transitSystemNames[sys]}</small><strong>{transitSystemNames[sys]} · 墙面三模块长牌</strong><ArrowRight size={15} /></div>
+              {filteredWallPresets.map(({ preset, doc }) => (
+                <button key={preset.id} className="template-card" onClick={() => openStudioDoc(instantiateWallSignPreset(preset))}>
+                  <div className="template-preview"><WallSignSvg doc={doc} /></div>
+                  <div className="template-info"><small>{transitSystemNames[preset.system]}</small><strong>{preset.name}</strong><ArrowRight size={15} /></div>
                 </button>
-              })}
+              ))}
             </div>
           </div>
         </> : <>

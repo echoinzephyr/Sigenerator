@@ -24,7 +24,7 @@ export const directions = [
 ] as const
 export const badgeKinds = [
   'gb-expressway', 'gb-national', 'gb-provincial', 'gb-county', 'gb-road', 'gb-exit',
-  'gb-limit', 'gb-end-limit', 'gb-min-speed', 'gb-height-limit', 'gb-weight-limit',
+  'gb-limit', 'gb-end-limit', 'gb-min-speed', 'gb-height-limit', 'gb-weight-limit', 'gb-width-limit', 'gb-axle-limit',
   'metro-line', 'sh-line-block', 'exit-sign', 'mtr-exit', 'mtr-platform-circle', 'jr-station-code', 'platform',
 ] as const
 export const badgeKindLabels: Record<(typeof badgeKinds)[number], string> = {
@@ -39,6 +39,8 @@ export const badgeKindLabels: Record<(typeof badgeKinds)[number], string> = {
   'gb-min-speed': '国标最低限速',
   'gb-height-limit': '国标限制高度',
   'gb-weight-limit': '国标限制质量',
+  'gb-width-limit': '国标限制宽度',
+  'gb-axle-limit': '国标限制轴重',
   'metro-line': '地铁线路徽标',
   'sh-line-block': '上海地铁号线牌',
   'exit-sign': '上海地铁出口牌',
@@ -69,7 +71,8 @@ const text = filled.extend({
   runs: z.array(richRunSchema).optional(),
 })
 const shape = filled.extend({
-  type: z.literal('shape'), kind: z.enum(['rect', 'ellipse', 'line', 'triangle', 'inverted-triangle', 'octagon', 'double-border']),
+  type: z.literal('shape'), kind: z.enum(['rect', 'ellipse', 'line', 'triangle', 'inverted-triangle', 'octagon', 'double-border', 'path']),
+  path: z.string().regex(/^[Mm][MmZzLlHhVvCcSsQqTtAaEe\d.,+\-\s]+$/).optional(),
   radius: z.number().nonnegative().optional(), stroke: colorSchema.optional(),
   strokeWidth: z.number().nonnegative().optional(), dashed: z.boolean().optional(),
 })
@@ -90,6 +93,7 @@ const stationStrip = filled.extend({
 const pictogram = filled.extend({
   type: z.literal('pictogram'), symbol: z.string(),
   frame: z.enum(['none', 'square', 'circle']).default('none'), background: colorSchema.optional(),
+  mirror: z.boolean().optional(),
 })
 const image = base.extend({
   type: z.literal('image'),

@@ -14,12 +14,14 @@ import { instantiateTemplate, type Template } from './standards/registry'
 import { useAssets } from './store/assetStore'
 import { applyAppearanceToDocument, useSettings } from './store/settingsStore'
 import { activeTab, useWorkspace } from './store/workspaceStore'
+import { GbSignEditor } from './studio/gbsign/GbSignEditor'
+import { buildGbSignScene, getGbSignDimensions } from './studio/gbsign/gbLayout'
 import { MainSignEditor } from './studio/mainsign/MainSignEditor'
 import { instantiateMainSignPreset, mainSignPresets } from './studio/mainsign/presets'
 import { StationSignEditor } from './studio/stasign/StationSignEditor'
 import { activeStudioTab, useStudio } from './studio/store/studioStore'
 import {
-  createStationSign, createWallSign, isFreeboard, isMainSign, isStationSign, isWallSign,
+  createGbSign, createStationSign, createWallSign, isFreeboard, isGbSign, isMainSign, isStationSign, isWallSign,
   stationTemplateMeta, transitSystemNames, wallSpecMeta,
   type DesignerKind, type StudioDocument,
 } from './studio/types/studio'
@@ -44,7 +46,6 @@ export default function App() {
   // Freeboard store (v2)
   const fbTabs = useWorkspace((state) => state.tabs)
   const fbActive = useWorkspace(activeTab)
-  // Studio store (v3: mainsign / wall / stasign)
   const stTabs = useStudio((state) => state.tabs)
   const stActive = useStudio(activeStudioTab)
   // User preferences
@@ -113,6 +114,7 @@ export default function App() {
     if (kind === 'mainsign') openDocument(instantiateMainSignPreset(mainSignPresets[0]))
     else if (kind === 'wall') openDocument(createWallSign('新建墙面标志', 'shanghai'))
     else if (kind === 'stasign') openDocument(createStationSign('郭公庄 · 站名牌', 'bj-standard'))
+    else if (kind === 'gbsign') openDocument(createGbSign())
     else openDocument(createDocument())
   }
 
@@ -133,7 +135,7 @@ export default function App() {
   const unifiedTabs = useMemo<UnifiedTabItem[]>(() => {
     const map = new Map<string, UnifiedTabItem>()
     for (const t of stTabs) {
-      const kind: DesignerKind = isMainSign(t.document) ? 'mainsign' : isWallSign(t.document) ? 'wall' : 'stasign'
+      const kind: DesignerKind = isFreeboard(t.document) ? 'freeboard' : t.document.designer
       map.set(t.key, {
         key: t.key, kind, name: t.document.name, dirty: t.document !== t.savedDocument,
         canUndo: t.past.length > 0, canRedo: t.future.length > 0,
@@ -351,6 +353,7 @@ export default function App() {
   }, [exporting, showShortcuts, showSettings, view, activeSource, activeDoc])
 
   const dimensions = activeDoc ? getStudioDimensions(activeDoc) : undefined
+  const gbDimensions = activeDoc && isGbSign(activeDoc) ? getGbSignDimensions(activeDoc) : undefined
   const fbDoc = activeSource === 'freeboard' ? fbActive?.document : undefined
   const selectedNodes = fbDoc && fbActive ? fbDoc.nodes.filter((node) => fbActive.selection.includes(node.id)) : []
   const selectedBox = selectedNodes.length ? boundsOf(selectedNodes) : undefined
@@ -360,6 +363,7 @@ export default function App() {
     : isMainSign(activeDoc) ? `导向标志设计器 · ${transitSystemNames[activeDoc.system]}`
     : isWallSign(activeDoc) ? `墙面标志设计器 · ${wallSpecMeta[activeDoc.spec].label}`
     : isStationSign(activeDoc) ? `站名站牌设计器 · ${stationTemplateMeta[activeDoc.template].name}`
+    : isGbSign(activeDoc) ? '国标道路标志设计器 · GB 5768.2-2022'
     : standardNames[activeDoc.standard]
 
   return <div className="desktop-shell">
@@ -411,6 +415,14 @@ export default function App() {
           onConvertToFreeboard={(el) => void convertToFreeboard(el)}
           notify={notify}
         />
+      ) : isGbSign(activeDoc) ? (
+        <GbSignEditor key={'gb-' + activeUnifiedKey} doc={activeDoc}
+          onChange={(mutate) => stStore().editGb(mutate)}
+          onConvertToFreeboard={(doc) => {
+            const scene = buildGbSignScene(doc)
+            openDocument({ ...scene, id: crypto.randomUUID(), name: doc.name + '（自由精修）' })
+            notify('已转入自由画布，图层可编辑')
+          }} />
       ) : fbActive && fbDoc ? (
         <main className="editor-workspace">
           <LeftToolRail drawer={drawer} setDrawer={setDrawer} add={add} />
@@ -437,7 +449,8 @@ export default function App() {
 
     <footer className="status-bar">
       <span><span className="status-dot" /> {statusLabel}</span>
-      {view === 'editor' && dimensions && <span className="mono">{dimensions.width} × {dimensions.height} px
+      {view === 'editor' && gbDimensions && <span className="mono">{gbDimensions.widthMm} × {gbDimensions.heightMm} mm</span>}
+      {view === 'editor' && dimensions && !gbDimensions && <span className="mono">{dimensions.width} × {dimensions.height} px
         {fbDoc && fbDoc.canvasMode === 'minecraft' ? ' · ' + fbDoc.blocksWidth + ' × ' + fbDoc.blocksHeight + ' blk' : ''}</span>}
       {view === 'editor' && fbDoc && <span className="mono">{fbDoc.nodes.length} 图层</span>}
       {view === 'editor' && selectedBox && <span className="mono" style={{ color: 'var(--blue)' }}>

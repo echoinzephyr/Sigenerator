@@ -7,10 +7,12 @@ import {
   serializeSvg, sizeForDimensions, toSvg, writeExport,
 } from '../../renderer/exportEngine'
 import { MainSignSvg } from '../../studio/mainsign/MainSignSvg'
+import { GbSignSvg } from '../../studio/gbsign/GbSignSvg'
+import { getGbSignDimensions } from '../../studio/gbsign/gbLayout'
 import { computeFaceLayout } from '../../studio/mainsign/layoutEngine'
 import { StationSignSvg } from '../../studio/stasign/StationSignSvg'
 import {
-  isFreeboard, isMainSign, isStationSign, isWallSign, stationTemplateMeta, wallSpecMeta,
+  isFreeboard, isGbSign, isMainSign, isStationSign, isWallSign, stationTemplateMeta, wallSpecMeta,
   type StudioDocument,
 } from '../../studio/types/studio'
 import { WallSignSvg } from '../../studio/wall/WallSignSvg'
@@ -31,6 +33,10 @@ export function getStudioDimensions(doc: StudioDocument, faceIndex?: 0 | 1): { w
   }
   if (isWallSign(doc)) return { width: wallSpecMeta[doc.spec].width, height: wallSpecMeta[doc.spec].height }
   if (isStationSign(doc)) return { width: stationTemplateMeta[doc.template].width, height: stationTemplateMeta[doc.template].height }
+  if (isGbSign(doc)) {
+    const { width, height } = getGbSignDimensions(doc)
+    return { width, height }
+  }
   return canvasSize(doc)
 }
 
@@ -44,7 +50,8 @@ export function ExportModal({ doc, close, notify }: { doc: StudioDocument; close
   const [width, setWidth] = useState('')
   const [height, setHeight] = useState('')
   const [background, setBackground] = useState('')
-  const [stripBoardBg, setStripBoardBg] = useState(pref.defaultTransparentBg)
+  const [stripBoardBg, setStripBoardBg] = useState(!isGbSign(doc) && pref.defaultTransparentBg)
+  const [gbDimensions, setGbDimensions] = useState(false)
   const [faceIdx, setFaceIdx] = useState<0 | 1>(isMainSign(doc) ? doc.activeFaceIndex : 0)
   const [page, setPage] = useState(pref.defaultPdfPage)
   const [margin, setMargin] = useState(String(pref.defaultPdfMargin))
@@ -54,7 +61,8 @@ export function ExportModal({ doc, close, notify }: { doc: StudioDocument; close
 
   const freeboard = isFreeboard(doc)
   const isPixel = freeboard && doc.renderTheme === 'minecraft'
-  const actual = getStudioDimensions(doc, faceIdx)
+  const gb = isGbSign(doc) ? getGbSignDimensions(doc, gbDimensions) : undefined
+  const actual = gb ?? getStudioDimensions(doc, faceIdx)
 
   useEffect(() => { dialog.current?.showModal() }, [])
 
@@ -102,13 +110,20 @@ export function ExportModal({ doc, close, notify }: { doc: StudioDocument; close
         blob = await canvasPng(canvas)
       } else if (extension === 'svg') {
         const outSvg = await toSvg(svg.current)
+        if (gb) {
+          outSvg.setAttribute('width', gb.canvasWidthMm + 'mm')
+          outSvg.setAttribute('height', gb.canvasHeightMm + 'mm')
+        }
         if (stripBoardBg) {
           const firstRect = outSvg.querySelector(':scope > rect')
           if (firstRect) firstRect.setAttribute('fill', 'none')
         }
         blob = new Blob([serializeSvg(outSvg)], { type: 'image/svg+xml' })
       } else {
-        blob = await exportPdfFromSvg(svg.current, actual, { a4: page === 'a4', margin: Number(margin) })
+        blob = await exportPdfFromSvg(svg.current, actual, {
+          a4: page === 'a4', margin: Number(margin),
+          physical: gb ? { widthMm: gb.canvasWidthMm, heightMm: gb.canvasHeightMm } : undefined,
+        })
       }
       const suffix = isMainSign(doc) && doc.dualFace ? (faceIdx === 0 ? '_正面' : '_背面') : ''
       if (await writeExport(blob, safeFilename(name + suffix) + '.' + extension, extension)) {
@@ -131,12 +146,14 @@ export function ExportModal({ doc, close, notify }: { doc: StudioDocument; close
             {isMainSign(doc) && <MainSignSvg doc={doc} faceIndex={faceIdx} svgRef={svg} />}
             {isWallSign(doc) && <WallSignSvg doc={doc} svgRef={svg} />}
             {isStationSign(doc) && <StationSignSvg doc={doc} svgRef={svg} />}
+            {isGbSign(doc) && <GbSignSvg doc={doc} dimensions={gbDimensions} svgRef={svg} />}
             {isFreeboard(doc) && <SignSvgRenderer doc={doc} svgRef={svg} />}
           </div>
           {pixelPreviewUrl && <img src={pixelPreviewUrl} alt={doc.name} />}
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span className="mono">{dimensions.width} × {dimensions.height} px</span>
+          <span className="mono">{gb && format !== 'png'
+            ? `${gb.canvasWidthMm} × ${gb.canvasHeightMm} mm` : `${dimensions.width} × ${dimensions.height} px`}</span>
           <span className="mono muted">{isPixel ? '像素锐利模式' : '纯矢量高清模式'}</span>
         </div>
       </div>
@@ -178,7 +195,11 @@ export function ExportModal({ doc, close, notify }: { doc: StudioDocument; close
             <label className="field"><span>高度</span><input type="number" min="1" max="16384" placeholder={String(actual.height)} value={height} onChange={(event) => setHeight(event.target.value)} /></label>
           </div>}
         </>}
-        {(format === 'png' || format === 'svg') && !freeboard && <label className="wizard-check" style={{ marginTop: 2 }}>
+        {gb && <label className="wizard-check">
+          <input type="checkbox" checked={gbDimensions} onChange={(event) => setGbDimensions(event.target.checked)} />
+          <span>包含工程尺寸标注</span>
+        </label>}
+        {(format === 'png' || format === 'svg') && !freeboard && !gb && <label className="wizard-check" style={{ marginTop: 2 }}>
           <input type="checkbox" checked={stripBoardBg} onChange={(e) => setStripBoardBg(e.target.checked)} />
           <span>移除底板背景（导出透明底）</span>
         </label>}

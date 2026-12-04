@@ -1,7 +1,7 @@
 import { produce } from 'immer'
 import { create } from 'zustand'
 import { appendSnapshot, type History } from '../../store/historyMiddleware'
-import { isMainSign, isStationSign, isWallSign, type MainSignDoc, type StationSignDoc, type StudioDocument, type WallSignDoc } from '../types/studio'
+import { isGbSign, isMainSign, isStationSign, isWallSign, type GbSignDoc, type MainSignDoc, type StationSignDoc, type StudioDocument, type WallSignDoc } from '../types/studio'
 
 export interface StudioTab extends History<StudioDocument> {
   key: string
@@ -24,6 +24,7 @@ interface StudioState {
   editMain: (mutate: (draft: MainSignDoc) => void) => void
   editWall: (mutate: (draft: WallSignDoc) => void) => void
   editStation: (mutate: (draft: StationSignDoc) => void) => void
+  editGb: (mutate: (draft: GbSignDoc) => void) => void
   replaceActiveDoc: (document: StudioDocument) => void
   undo: () => void
   redo: () => void
@@ -78,6 +79,7 @@ export const useStudio = create<StudioState>((set) => {
     editMain: (mutate) => editGeneric((draft) => { if (isMainSign(draft)) mutate(draft) }),
     editWall: (mutate) => editGeneric((draft) => { if (isWallSign(draft)) mutate(draft) }),
     editStation: (mutate) => editGeneric((draft) => { if (isStationSign(draft)) mutate(draft) }),
+    editGb: (mutate) => editGeneric((draft) => { if (isGbSign(draft)) mutate(draft) }),
     replaceActiveDoc: (document) => updateActive((tab) => ({
       ...tab,
       document,

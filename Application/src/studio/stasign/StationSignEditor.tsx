@@ -10,16 +10,17 @@ import {
 } from '../types/studio'
 import { StationSignSvg } from './StationSignSvg'
 
-const quickStationIds = ['sh-rmgc', 'mtr-cen', 'jr-tyo', 'bj-ggz', 'bj-fb']
+const quickStationIds = ['sh-rmgc', 'sh-lyl', 'mtr-cen', 'mtr-adm', 'jr-tyo', 'jr-yhm', 'bj-ggz', 'bj-fb']
+const mosaicStations = stationDatabase.filter((station) => station.system === 'mtr')
 
 function templateForSystem(sys: TransitSystem): StationTemplateId {
   return sys === 'shanghai' ? 'sh-platform' : sys === 'mtr' ? 'mtr-mosaic' : sys === 'jr' ? 'jr-east' : 'bj-standard'
 }
 
-export function buildStationDocFromRecord(st: StationPresetRecord, id?: string): StationSignDoc {
+export function buildStationDocFromRecord(st: StationPresetRecord, id?: string, template?: StationTemplateId): StationSignDoc {
   const primary = findLine(st.system, st.primaryLineCode)
   const secondary = st.secondaryLineCode ? findLine(st.system, st.secondaryLineCode) : linesBySystem(st.system)[1] ?? primary
-  const tpl = templateForSystem(st.system)
+  const tpl = template && stationTemplateMeta[template].system === st.system ? template : templateForSystem(st.system)
   return {
     version: 3,
     designer: 'stasign',
@@ -32,6 +33,12 @@ export function buildStationDocFromRecord(st: StationPresetRecord, id?: string):
     ruby: st.ruby ?? '',
     stationCodePrefix: st.stationCodePrefix ?? primary.code,
     stationCodeNum: st.stationCodeNum ?? '01',
+    ...(st.stationColor && { stationColor: st.stationColor }),
+    ...(st.cityZoneMarks && { cityZoneMarks: [...st.cityZoneMarks] }),
+    ...(st.secondaryCodePrefix && { secondaryCodePrefix: st.secondaryCodePrefix }),
+    ...(st.secondaryCodeNum && { secondaryCodeNum: st.secondaryCodeNum }),
+    ...(st.routeStartCn && { routeStartCn: st.routeStartCn }),
+    ...(st.routeEndCn && { routeEndCn: st.routeEndCn }),
     extraTranslation: st.extraTranslation ?? '',
     primaryLineName: primary.cn,
     primaryLineEn: primary.en,
@@ -66,6 +73,7 @@ export function buildStationDocFromRecord(st: StationPresetRecord, id?: string):
       },
     ],
     transferColors: st.transfers.map((c) => findLine(st.system, c).color),
+    transferCodes: [...st.transfers],
   }
 }
 
@@ -89,7 +97,8 @@ export function StationSignEditor({
   const meta = stationTemplateMeta[doc.template]
   const sysLines = linesBySystem(meta.system)
   const isJR = doc.template === 'jr-east' || doc.template === 'jr-pillar'
-  const isMTR = doc.template === 'mtr-mosaic'
+  const showsPlatform = doc.template === 'jr-hanging-band' || doc.template === 'mtr-platform-strip'
+  const showsTransferSquares = doc.template === 'sh-wall-name' || doc.template === 'sh-psd-strip'
 
   const filteredDb = useMemo(() => {
     const q = dbQuery.trim().toLowerCase()
@@ -101,7 +110,7 @@ export function StationSignEditor({
   }, [dbFilter, dbQuery])
 
   function applyStation(st: StationPresetRecord) {
-    onReplace(buildStationDocFromRecord(st, doc.id))
+    onReplace(buildStationDocFromRecord(st, doc.id, doc.template))
     setShowDb(false)
     notify(`已导入「${st.stationCn}」车站数据`)
   }
@@ -179,7 +188,7 @@ export function StationSignEditor({
               })}
             </div>
 
-            <div className="studio-sub-label">六大标准站牌模板</div>
+            <div className="studio-sub-label">站牌模板 · {Object.keys(stationTemplateMeta).length} 套</div>
             <div className="wizard-template-grid">
               {(Object.keys(stationTemplateMeta) as StationTemplateId[]).map((tpl) => {
                 const info = stationTemplateMeta[tpl]
@@ -208,9 +217,38 @@ export function StationSignEditor({
                 <span>英文站名自动换行显示</span>
               </label>}
 
-              {isMTR && <label className="wizard-check">
-                <input type="checkbox" checked={doc.mosaic} onChange={(e) => onChange((d) => { d.mosaic = e.target.checked })} />
-                <span>启用港铁纸皮石马赛克底纹</span>
+              {doc.template === 'mtr-mosaic' && <>
+                <label className="wizard-check">
+                  <input type="checkbox" checked={doc.mosaic} onChange={(e) => onChange((d) => { d.mosaic = e.target.checked })} />
+                  <span>启用港铁纸皮石马赛克底纹</span>
+                </label>
+                <label className="studio-field"><span>车站马赛克色</span>
+                  <select value={mosaicStations.find((st) => st.stationColor === doc.stationColor)?.id ?? (doc.stationColor ? 'custom' : '')} onChange={(e) => {
+                    const color = mosaicStations.find((st) => st.id === e.target.value)?.stationColor
+                    onChange((d) => { if (color) d.stationColor = color; else delete d.stationColor })
+                  }}>
+                    <option value="">跟随线路色</option>
+                    <option value="custom" disabled>自定义色</option>
+                    {mosaicStations.map((st) => <option key={st.id} value={st.id}>{st.stationCn} · {st.stationEn}</option>)}
+                  </select>
+                </label>
+                <label className="studio-field"><span>自定义马赛克色</span>
+                  <input type="color" value={doc.stationColor ?? doc.primaryColor} onChange={(e) => onChange((d) => { d.stationColor = e.target.value })} />
+                </label>
+              </>}
+
+              {doc.template === 'sh-wall-name' && <label className="studio-field"><span>墙牌底色</span>
+                <select value={doc.wallTone ?? 'dark'} onChange={(e) => onChange((d) => { d.wallTone = e.target.value === 'white' ? 'white' : 'dark' })}>
+                  <option value="dark">深灰</option><option value="white">白色</option>
+                </select>
+              </label>}
+
+              {showsPlatform && <label className="studio-field"><span>{meta.system === 'mtr' ? '月台编号' : '番线编号'}</span>
+                <input value={doc.platformNumber ?? (meta.system === 'mtr' ? '1' : '4')} onChange={(e) => onChange((d) => { d.platformNumber = e.target.value })} />
+              </label>}
+
+              {doc.template === 'jr-hanging-band' && <label className="studio-field"><span>振假名 (平假名)</span>
+                <input value={doc.ruby} onChange={(e) => onChange((d) => { d.ruby = e.target.value })} />
               </label>}
 
               {isJR && <>
@@ -228,6 +266,24 @@ export function StationSignEditor({
                 <label className="studio-field"><span>中韩多语副标</span>
                   <input value={doc.extraTranslation} onChange={(e) => onChange((d) => { d.extraTranslation = e.target.value })} />
                 </label>
+                {doc.template === 'jr-east' && <>
+                  <label className="studio-field"><span>特定都区市内标记（空格分隔）</span>
+                    <input value={doc.cityZoneMarks?.join(' ') ?? ''} onChange={(e) => onChange((d) => {
+                      d.cityZoneMarks = Array.from(e.target.value.replace(/[\s,，\[\]]/g, '')).slice(0, 4)
+                    })} />
+                  </label>
+                  <div className="studio-form-grid">
+                    <label className="studio-field"><span>第二站号代号</span>
+                      <input value={doc.secondaryCodePrefix ?? ''} onChange={(e) => onChange((d) => { d.secondaryCodePrefix = e.target.value })} />
+                    </label>
+                    <label className="studio-field"><span>第二站号序号</span>
+                      <input value={doc.secondaryCodeNum ?? ''} onChange={(e) => onChange((d) => { d.secondaryCodeNum = e.target.value })} />
+                    </label>
+                  </div>
+                  <label className="studio-field"><span>第二站号色</span>
+                    <input type="color" value={doc.secondaryColor} onChange={(e) => onChange((d) => { d.secondaryColor = e.target.value; d.nextBranches[1].lineColor = e.target.value })} />
+                  </label>
+                </>}
               </>}
 
               <div className="studio-sub-label">主线路与色带</div>
@@ -254,6 +310,30 @@ export function StationSignEditor({
                 <input type="color" value={doc.primaryColor} onChange={(e) => onChange((d) => { d.primaryColor = e.target.value; d.nextBranches[0].lineColor = e.target.value })} />
                 <input value={doc.primaryLineName} placeholder="主线路名" onChange={(e) => onChange((d) => { d.primaryLineName = e.target.value })} />
               </div>
+
+              {showsTransferSquares && <>
+                <div className="studio-sub-label">换乘线路</div>
+                <div className="studio-chip-row">
+                  {sysLines.map((line) => {
+                    const active = doc.transferCodes?.includes(line.code)
+                    return <button key={line.code} className={'studio-chip ' + (active ? 'active' : '')} aria-pressed={Boolean(active)}
+                      onClick={() => onChange((d) => {
+                        const codes = d.transferCodes ?? d.transferColors.map((color) => sysLines.find((ln) => ln.color === color)?.code ?? '')
+                        const i = codes.indexOf(line.code)
+                        d.transferCodes = codes
+                        if (i < 0) {
+                          codes.push(line.code)
+                          d.transferColors.push(line.color)
+                        } else {
+                          codes.splice(i, 1)
+                          d.transferColors.splice(i, 1)
+                        }
+                      })}>
+                      <span className="studio-line-dot" style={{ background: line.color }} />{line.code}
+                    </button>
+                  })}
+                </div>
+              </>}
 
               <label className="wizard-check">
                 <input type="checkbox" checked={doc.multiBranch} onChange={(e) => onChange((d) => { d.multiBranch = e.target.checked })} />
@@ -287,6 +367,15 @@ export function StationSignEditor({
                   ))}
                 </div>
               </div>
+
+              {doc.template === 'sh-psd-strip' && <div className="studio-form-grid">
+                <label className="studio-field"><span>上上站</span>
+                  <input value={doc.routeStartCn ?? ''} onChange={(e) => onChange((d) => { d.routeStartCn = e.target.value })} />
+                </label>
+                <label className="studio-field"><span>下下站</span>
+                  <input value={doc.routeEndCn ?? ''} onChange={(e) => onChange((d) => { d.routeEndCn = e.target.value })} />
+                </label>
+              </div>}
 
               <label className="studio-field"><span>上一站中文</span>
                 <input value={doc.prevCn} onChange={(e) => onChange((d) => { d.prevCn = e.target.value })} />

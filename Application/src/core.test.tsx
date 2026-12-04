@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { fontFamily } from './assets/fonts'
-import { pictograms } from './assets/pictograms'
+import { findPictograms, pictograms, pictogramsById, systemFeaturedPictograms, transitPictograms } from './assets/pictograms'
 import { SignSvgRenderer } from './renderer/SignSvgRenderer'
 import { serializeSvg, sizeForExport, toSvg } from './renderer/exportEngine'
 import { resolveArrowGeometry } from './standards/arrows'
+import { computeGbBoardMetrics, GB_CATEGORIES, GB_COLORS, GB_SPEED_IDS, GB_SPEED_SPECS, gbSpeedTier } from './standards/gb5768Spec'
 import { patterns, resolvePattern } from './standards/minecraft/patterns'
-import { detachTemplate, instantiateTemplate, setTemplateParameter, templates } from './standards/registry'
+import { detachTemplate, instantiateTemplate, jrColors, mtrColors, setTemplateParameter, shanghaiColors, templates, templatesById } from './standards/registry'
 import {
   accentPresets, computeAccentTokens, defaultSettings, normalizeHex,
   parseSettingsJson, resolveUiFontStack, surfaceThemes, useSettings,
@@ -16,7 +17,11 @@ import { createDocument, documentSchema, nodeBase, resizeBlockEdge, type SceneNo
 import { parseMcText } from './utils/mcTextParser'
 import { deserializeSign, deserializeStudioDoc, serializeSign, serializeStudioDoc } from './utils/signFileFormat'
 import { findSnap, resizeBox } from './utils/snapEngine'
-import { stationDatabase } from './studio/data/stationDatabase'
+import { linesBySystem, stationDatabase } from './studio/data/stationDatabase'
+import { GbSignSvg } from './studio/gbsign/GbSignSvg'
+import { findGbSigns, gbCatalog, gbServiceFacilities } from './studio/gbsign/gbCatalog'
+import { buildGbSignScene, getGbSignDimensions } from './studio/gbsign/gbLayout'
+import { useStudio } from './studio/store/studioStore'
 import { MainSignSvg } from './studio/mainsign/MainSignSvg'
 import {
   computeFaceLayout, insertBlockAtFlatIndex, moveBlockInFace, moveBlockToFlatIndex,
@@ -26,22 +31,32 @@ import { buildMainSignFromStation, instantiateMainSignPreset, mainSignPresets } 
 import { buildStationDocFromRecord } from './studio/stasign/StationSignEditor'
 import { StationSignSvg } from './studio/stasign/StationSignSvg'
 import {
-  block, createMainSign, createStationSign, createWallSign, group, stationTemplateMeta,
+  block, createGbSign, createMainSign, createStationSign, createWallSign, group, isGbSign, jrTrainTypes, stationTemplateMeta,
   type StationTemplateId, type TransitSystem, type WallSpec,
 } from './studio/types/studio'
 import { WallSignSvg } from './studio/wall/WallSignSvg'
+import { instantiateWallSignPreset, wallSignPresets } from './studio/wall/presets'
+
+const newTransitTemplateIds = [
+  'sh-totem-pillar', 'sh-exit-directory', 'sh-ac-car', 'sh-platform-hanging', 'sh-transfer-distance', 'sh-white-modern', 'sh-maglev-guide', 'sh-service-notice',
+  'mtr-interchange-overhead', 'mtr-exit-directory', 'mtr-first-class', 'mtr-airport-express', 'mtr-lift-directory', 'mtr-cross-boundary', 'mtr-mosaic-direction', 'mtr-safety-notice',
+  'jr-station-multi', 'jr-boarding-pos', 'jr-departure-board', 'jr-exit-directory', 'jr-facility-gate', 'jr-pillar-transfer',
+]
+const pathArities: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 }
 
 describe('导视模板与 SVG', () => {
   it('为五大体系构建可保存和渲染的模板', () => {
-    expect(templates.length).toBeGreaterThanOrEqual(18)
-    expect(new Set(templates.map(({ standard }) => standard)).size).toBe(5)
+    expect(templates).toHaveLength(100)
     for (const template of templates) {
       const doc = instantiateTemplate(template)
       expect(documentSchema.safeParse(doc).success, template.id).toBe(true)
       expect(doc.nodes.length, template.id).toBeGreaterThan(0)
       const markup = renderToStaticMarkup(<SignSvgRenderer doc={doc} />)
       expect(markup).toContain('viewBox="0 0 ' + doc.width + ' ' + doc.height + '"')
-      expect(markup).not.toMatch(/(?:NaN|Infinity)/)
+      expect(markup, template.id).not.toMatch(/(?:NaN|Infinity)/)
+      const svg = new DOMParser().parseFromString(markup, 'image/svg+xml')
+      expect(svg.querySelector('parsererror'), template.id).toBeNull()
+      if (template.standard !== 'minecraft') expect(svg.querySelector('image'), template.id).toBeNull()
     }
   })
 
@@ -170,14 +185,41 @@ describe('画布几何', () => {
 })
 
 describe('v2.1 图形资产与五大标准精修', () => {
-  it('内置 60+ 实心剪影标准 SVG 象形符号并可正常渲染', () => {
-    expect(pictograms.length).toBeGreaterThanOrEqual(60)
+  it('内置 208 枚实心剪影 SVG 象形符号，并为三系各提供 14 枚专属图标', () => {
+    expect(pictograms).toHaveLength(208)
     const ids = new Set(pictograms.map((p) => p.id))
     expect(ids.size).toBe(pictograms.length)
     for (const item of pictograms) {
       expect(item.paths.length, item.id).toBeGreaterThan(0)
-      for (const path of item.paths) expect(path.d.trim().startsWith('M'), item.id).toBe(true)
+      for (const path of item.paths) {
+        const commands = path.d.trim().split(/(?=[MLHVCSQTAZ])/i)
+        expect(commands[0], item.id).toMatch(/^M/i)
+        for (const command of commands) {
+          const args = command.slice(1)
+          const number = /[-+]?(?:\d*\.\d+|\d+\.?)(?:e[-+]?\d+)?/gi
+          const params = args.match(number)?.map(Number) ?? []
+          const arity = pathArities[command[0].toUpperCase()]
+          expect(args.replace(number, '').trim(), `${item.id} ${command}`).toMatch(/^[,\s]*$/)
+          expect(params.every(Number.isFinite), `${item.id} ${command}`).toBe(true)
+          if (arity === 0) expect(params).toHaveLength(0)
+          else expect(params.length >= arity && params.length % arity === 0, `${item.id} ${command}`).toBe(true)
+          if (arity === 7) {
+            for (let i = 0; i < params.length; i += 7) {
+              expect(params.slice(i, i + 2).every((radius) => radius >= 0), item.id).toBe(true)
+              expect(params.slice(i + 3, i + 5).every((flag) => flag === 0 || flag === 1), item.id).toBe(true)
+            }
+          }
+        }
+      }
     }
+    expect(transitPictograms).toHaveLength(42)
+    for (const system of ['shanghai', 'mtr', 'jr'] as const) {
+      const featured = systemFeaturedPictograms[system]
+      expect(featured).toHaveLength(14)
+      expect(new Set(featured).size).toBe(14)
+      expect(featured.every((id) => transitPictograms.some((glyph) => glyph.id === id))).toBe(true)
+    }
+    expect(findPictograms('mtr airport').map(({ id }) => id)).toEqual(['mtr-airport-express'])
     const doc = createDocument('图标测试')
     doc.nodes.push({ ...nodeBase('男厕', { x: 10, y: 10, width: 80, height: 80 }), type: 'pictogram', symbol: 'men', frame: 'square', color: '#ffffff', background: '#005bac' })
     const svg = renderToStaticMarkup(<SignSvgRenderer doc={doc} />)
@@ -201,11 +243,12 @@ describe('v2.1 图形资产与五大标准精修', () => {
     expect(renderToStaticMarkup(<SignSvgRenderer doc={gb} />)).toContain('<clipPath')
   })
 
-  it('全部 60 套纯矢量可编辑模板、104 个实心符号与所有子变体均合法渲染', () => {
-    expect(templates.length).toBe(60)
-    expect(templates.filter((t) => t.standard === 'gb5768').length).toBe(32)
+  it('保留五类模板并合法渲染各标准的关键子变体', () => {
+    expect(templatesById.size).toBe(100)
+    for (const [standard, count] of [['gb5768', 50], ['shanghai-metro', 16], ['mtr', 14], ['jr', 12], ['minecraft', 8]] as const) {
+      expect(templates.filter((t) => t.standard === standard)).toHaveLength(count)
+    }
     expect(templates.every((t) => Boolean(t.category))).toBe(true)
-    expect(pictograms.length).toBe(104)
 
     for (const [id, key] of [
       ['gb-prohibition', 'kind'],
@@ -215,6 +258,8 @@ describe('v2.1 图形资产与五大标准精修', () => {
       ['gb-service-facility', 'facility'],
       ['gb-tourism-icons', 'kind'],
       ['gb-auxiliary', 'preset'],
+      ['gb-notice', 'entry'],
+      ['gb-vehicle-prohibition', 'entry'],
     ] as const) {
       const tpl = templates.find((t) => t.id === id)!
       const targetField = tpl.fields.find((f) => f.key === key)!
@@ -233,6 +278,180 @@ describe('v2.1 图形资产与五大标准精修', () => {
     const vStreet = instantiateTemplate(templates.find((t) => t.id === 'gb-street-vertical')!)
     setTemplateParameter(vStreet, 'title', '长安街')
     expect(renderToStaticMarkup(<SignSvgRenderer doc={vStreet} />)).toContain('长')
+  })
+
+  it('新增的 22 套轨交模板可重排文本、线路、方向及配色参数', () => {
+    for (const id of newTransitTemplateIds) {
+      const template = templatesById.get(id)!
+      const doc = instantiateTemplate(template)
+      const originalNodes = doc.nodes
+      for (const field of template.fields) {
+        const value = typeof field.value === 'boolean' ? !field.value
+          : field.options ? field.options.find((option) => option.value !== field.value)?.value ?? field.value
+            : field.key === 'lines' ? '1, 8, 磁浮' : '試作 09'
+        setTemplateParameter(doc, field.key, value)
+        expect(doc.templateBinding?.params[field.key], `${id}:${field.key}`).toBe(value)
+        expect(documentSchema.safeParse(doc).success, `${id}:${field.key}`).toBe(true)
+      }
+      expect(doc.nodes, id).not.toEqual(originalNodes)
+      expect(new Set(doc.nodes.map((node) => node.id)).size, id).toBe(doc.nodes.length)
+      expect(doc.nodes.every((node) => node.type !== 'image'), id).toBe(true)
+      expect(renderToStaticMarkup(<SignSvgRenderer doc={doc} />), id).not.toMatch(/(?:NaN|Infinity)/)
+      expect(deserializeSign(serializeSign(doc))).toEqual(doc)
+    }
+    const mosaic = instantiateTemplate(templatesById.get('mtr-mosaic-direction')!)
+    setTemplateParameter(mosaic, 'station', 'mtr-kot')
+    setTemplateParameter(mosaic, 'mosaic', false)
+    expect(mosaic.boardStyle).toMatchObject({ color: '#68b5e2', mosaic: false })
+    const distance = instantiateTemplate(templatesById.get('sh-transfer-distance')!)
+    setTemplateParameter(distance, 'minutes', '7')
+    setTemplateParameter(distance, 'meters', '420')
+    setTemplateParameter(distance, 'direction', 'down-left')
+    expect(distance.nodes.some((node) => node.type === 'arrow' && node.direction === 'down-left')).toBe(true)
+    expect(renderToStaticMarkup(<SignSvgRenderer doc={distance} />)).toContain('约 7 分钟 · 420 m')
+
+    const totem = instantiateTemplate(templatesById.get('sh-totem-pillar')!)
+    const totemSvg = new DOMParser().parseFromString(renderToStaticMarkup(<SignSvgRenderer doc={totem} />), 'image/svg+xml')
+    const maglevText = Array.from(totemSvg.querySelectorAll('text')).find((node) => node.textContent === '磁浮')!
+    expect(Number(maglevText.getAttribute('font-size')) * 2).toBeLessThan(68)
+  })
+})
+
+describe('GB 5768.2—2022', () => {
+  function xml(markup: string) {
+    expect(markup).not.toMatch(/(?:NaN|Infinity)/)
+    const parsed = new DOMParser().parseFromString(markup, 'image/svg+xml')
+    expect(parsed.querySelector('parsererror')).toBeNull()
+    expect(parsed.documentElement.localName).toBe('svg')
+    expect(parsed.querySelector('image')).toBeNull()
+    return parsed
+  }
+
+  it('按表 3、表 7、表 8 和图 3 计算尺寸，保持字距和路径尺寸单位一致', () => {
+    expect(GB_COLORS.green).toBe('#006B44')
+    expect([39, 40, 70, 71, 99, 100, 120].map(gbSpeedTier)).toEqual([
+      'under40', '40-70', '40-70', '71-99', '71-99', '100-120', '100-120',
+    ])
+    const tiers = GB_SPEED_IDS.map((id) => GB_SPEED_SPECS[id])
+    expect(tiers.map((spec) => spec.hRange)).toEqual([[250, 300], [350, 500], [500, 600], [600, 700]])
+    expect(tiers.map((spec) => spec.diameter)).toEqual([600, 800, 1000, 1200])
+    expect(tiers.map((spec) => spec.triangleSide)).toEqual([700, 900, 1100, 1300])
+    expect(tiers.map((spec) => [spec.triangleEdge, spec.triangleMargin, spec.triangleRadius])).toEqual([
+      [50, 4, 30], [65, 6, 40], [80, 8, 50], [90, 10, 60],
+    ])
+    for (const [i, tier] of GB_SPEED_IDS.entries()) {
+      const m = computeGbBoardMetrics(tier, ['苏州', '上海'])
+      expect(m.h).toBe([300, 400, 500, 600][i])
+      expect([m.latinHeight, m.digitHeight, m.b, m.c, m.R]).toEqual([m.h / 2, m.h, m.h / 10, m.h / 10, m.h * .4])
+      expect(m.heightMm).toBe(2 * m.inset + 2 * m.h + m.rowGap)
+      expect(m.widthMm * m.svgPerMm).toBeCloseTo(m.width, 1)
+      expect(m.clearance).toBe(m.h / 2)
+      expect(m.rowGap).toBe(m.h * .4)
+      const circle = getGbSignDimensions({ ...createGbSign('prohibition-39'), speed: tier })
+      expect([circle.widthMm, circle.c, circle.b]).toEqual([tiers[i].diameter, tiers[i].circleEdge, tiers[i].circleMargin])
+    }
+    const highPost = getGbSignDimensions(createGbSign('expressway-62'))
+    expect([highPost.widthMm, highPost.heightMm]).toEqual([700, 480])
+  })
+
+  it('索引八类、2022 年新增项目和高速与指示的查询别名', () => {
+    expect(gbCatalog.length).toBeGreaterThanOrEqual(165)
+    expect(new Set(gbCatalog.map((entry) => entry.id)).size).toBe(gbCatalog.length)
+    expect(new Set(gbCatalog.map((entry) => entry.category)).size).toBe(GB_CATEGORIES.length)
+    expect(findGbSigns('警　28')[0]?.name).toBe('过水路面或漫水桥')
+    expect(findGbSigns('指1')[0]?.code).toBe('示 1')
+    expect(findGbSigns('高 14')[0]?.code).toBe('路 42')
+    expect(findGbSigns('过水', 'warning')).toHaveLength(1)
+    expect(findGbSigns('告', 'notice')).toHaveLength(17)
+    expect(findGbSigns('', 'warning', true).map((entry) => entry.code)).toEqual(['警 14', '警 37', '警 47'])
+    expect(findGbSigns('2022 新增 充电站')[0]?.code).toBe('路 12e')
+    expect(findGbSigns('禁 43')[0]?.name).toBe('区域限制速度')
+  })
+
+  it('逐项渲染有效矢量标志、下挂辅助牌和尺寸线，并支持转为自由图层', () => {
+    for (const entry of gbCatalog) {
+      if (entry.symbol) expect(pictogramsById.has(entry.symbol), entry.id).toBe(true)
+      const doc = createGbSign(entry.id)
+      const single = buildGbSignScene(doc)
+      expect(documentSchema.safeParse(single).success, entry.id).toBe(true)
+      const clean = xml(renderToStaticMarkup(<GbSignSvg doc={doc} />))
+      expect(clean.querySelectorAll('g').length, entry.id).toBeGreaterThan(0)
+      expect(clean.documentElement.textContent).not.toContain('×')
+
+      doc.dimensions = true
+      doc.auxiliary = { entryId: 'auxiliary-20', text: '200 m\n7:30–18:30', direction: 'left-right' }
+      const combined = buildGbSignScene(doc)
+      expect(documentSchema.safeParse(combined).success, entry.id).toBe(true)
+      expect(combined.nodes.some((node) => node.type === 'arrow' && node.direction === 'left-right')).toBe(true)
+      const drawing = xml(renderToStaticMarkup(<GbSignSvg doc={doc} />))
+      expect(drawing.documentElement.textContent).toContain('200 m')
+      expect(drawing.documentElement.textContent).toMatch(/×.*mm.*h .*c .*b .*R /)
+      expect(getGbSignDimensions(doc).heightMm).toBeGreaterThan(getGbSignDimensions(createGbSign(entry.id)).heightMm)
+      const withoutOverlay = xml(renderToStaticMarkup(<GbSignSvg doc={doc} dimensions={false} />))
+      expect(withoutOverlay.documentElement.textContent).toContain('200 m')
+      expect(withoutOverlay.documentElement.textContent).not.toContain('×')
+    }
+  }, 20000)
+
+  it('为全部 208 枚符号输出实心 SVG 路径', () => {
+    const doc = createDocument('符号', 'gb5768')
+    doc.nodes = pictograms.map((item, index) => ({
+      ...nodeBase(item.name, { x: (index % 16) * 50, y: Math.floor(index / 16) * 50, width: 50, height: 50 }, item.id),
+      type: 'pictogram', symbol: item.id, frame: 'none', color: GB_COLORS.black,
+    }))
+    const svg = xml(renderToStaticMarkup(<SignSvgRenderer doc={doc} />))
+    const paths = [...svg.querySelectorAll('path')]
+    expect(paths).toHaveLength(pictograms.reduce((count, item) => count + item.paths.length, 0))
+    for (const path of paths) expect(path.getAttribute('d')).toMatch(/^M[\dMmLlHhVvCcSsQqTtAaZzEe+.,\s-]+$/)
+  })
+
+  it('重排 2–5 个目的地与车道，动态切换设施、里程和限制值', () => {
+    const names = ['苏州', '无锡', '上海', '芜湖', '南京']
+    for (let count = 2; count <= 5; count++) {
+      const guide = createGbSign('road-guide-8')
+      guide.rows = names.slice(0, count).map((name, i) => ({ name, distance: `${i + 4} km`, direction: 'up' }))
+      const gantry = createGbSign('expressway-example-gantry')
+      gantry.lanes = names.slice(0, count).map((name, i) => ({ name, value: String(80 + i * 10), direction: 'down-right' }))
+      const rendered = xml(renderToStaticMarkup(<GbSignSvg doc={guide} />))
+      expect(rendered.querySelectorAll('text')).toHaveLength(count * 3)
+      expect(buildGbSignScene(gantry).nodes.filter((node) => node.type === 'arrow')).toHaveLength(count)
+    }
+    const service = createGbSign('expressway-75')
+    service.facilities = gbServiceFacilities.map(({ id }) => id)
+    const icons = () => buildGbSignScene(service).nodes.filter((node) => node.type === 'pictogram')
+    expect(icons()).toHaveLength(gbServiceFacilities.length)
+    service.facilities = []
+    expect(icons()).toHaveLength(0)
+    expect(xml(renderToStaticMarkup(<GbSignSvg doc={createGbSign('expressway-62')} />)).documentElement.textContent).toContain('K128')
+    expect(xml(renderToStaticMarkup(<GbSignSvg doc={createGbSign('prohibition-35')} />)).documentElement.textContent).toContain('3m')
+    expect(xml(renderToStaticMarkup(<GbSignSvg doc={createGbSign('prohibition-38')} />)).documentElement.textContent).toContain('10t')
+  })
+
+  it('无损往返保存 GB v3，并在工作室历史中撤销和重做编辑', () => {
+    const doc = createGbSign('expressway-75')
+    doc.dimensions = true
+    doc.auxiliary = { entryId: 'auxiliary-6', text: '', direction: 'left' }
+    doc.facilities = ['gb-hydrogen', 'gb-cng']
+    expect(deserializeStudioDoc(serializeStudioDoc(doc))).toEqual(doc)
+    expect(isGbSign(doc)).toBe(true)
+    expect(() => deserializeStudioDoc(JSON.stringify({ ...doc, entryId: 'missing' }))).toThrow()
+    expect(() => deserializeStudioDoc(JSON.stringify({ ...doc, lanes: [] }))).toThrow()
+    expect(parseSettingsJson(JSON.stringify({ ...defaultSettings, defaultDesigner: 'gbsign' })).defaultDesigner).toBe('gbsign')
+
+    const store = useStudio.getState
+    store().openDoc(doc)
+    const key = store().activeKey!
+    const current = () => store().tabs.find((tab) => tab.key === key)?.document
+    try {
+      store().editGb((draft) => { draft.text = '金山服务区' })
+      expect(current()).toMatchObject({ text: '金山服务区' })
+      store().undo()
+      expect(current()).toBe(doc)
+      store().redo()
+      expect(current()).toMatchObject({ text: '金山服务区' })
+    } finally {
+      store().close(key)
+    }
   })
 })
 
@@ -273,18 +492,36 @@ describe('v3.0 Sign Studio 四大设计器核心引擎', () => {
     expect(layout.blocks).toHaveLength(4)
     expect(layout.dividers).toHaveLength(3)
 
-    // All 12 presets & all 15 stations render clean vector SVG
-    expect(mainSignPresets.length).toBeGreaterThanOrEqual(12)
+    expect(mainSignPresets).toHaveLength(27)
+    expect(new Set(mainSignPresets.map(({ id }) => id)).size).toBe(27)
     for (const preset of mainSignPresets) {
       const pDoc = instantiateMainSignPreset(preset)
+      pDoc.dualFace = true
       const svg = renderToStaticMarkup(<MainSignSvg doc={pDoc} showDividers />)
       expect(svg, preset.id).toContain('<svg')
-      expect(svg, preset.id).not.toMatch(/(?:NaN|Infinity)/)
+      expect(svg, preset.id).not.toMatch(/NaN|Infinity|<image/)
+      expect(deserializeStudioDoc(serializeStudioDoc(pDoc))).toEqual(pDoc)
     }
-    for (const st of stationDatabase) {
-      const sDoc = buildMainSignFromStation(st)
-      const svg = renderToStaticMarkup(<MainSignSvg doc={sDoc} />)
-      expect(svg, st.id).not.toMatch(/(?:NaN|Infinity)/)
+  })
+
+  it('渲染可编辑的月台圆号、四种 JR 列车种别与换乘步行标签', () => {
+    const mtr = createMainSign('港鐵月台', 'mtr')
+    mtr.faces[0].groups = [group([block({ type: 'mtr-platform-circle', code: '12', color: '#00888a' })])]
+    const mtrSvg = renderToStaticMarkup(<MainSignSvg doc={mtr} />)
+    expect(mtrSvg).toMatch(/<circle[^>]*fill="#00888a"/)
+    expect(mtrSvg).toContain('>12</text>')
+
+    const jr = createMainSign('列車種別', 'jr')
+    const services = Object.keys(jrTrainTypes) as (keyof typeof jrTrainTypes)[]
+    jr.faces[0].groups = [group(services.map((service) => block({ type: 'jr-train-type', service })))]
+    const jrSvg = renderToStaticMarkup(<MainSignSvg doc={jr} />)
+    for (const service of services) expect(jrSvg).toContain(`>${service}</text>`)
+
+    const sh = createMainSign('换乘距离', 'shanghai')
+    sh.faces[0].groups = [group([block({ type: 'transfer-walk', minutes: '3', distance: '180', color: '#bfd8ef' })])]
+    expect(renderToStaticMarkup(<MainSignSvg doc={sh} />)).toContain('约 3 分钟 · 180 m')
+    for (const doc of [mtr, jr, sh]) {
+      expect(deserializeStudioDoc(serializeStudioDoc(doc))).toEqual(doc)
     }
   })
 
@@ -300,16 +537,25 @@ describe('v3.0 Sign Studio 四大设计器核心引擎', () => {
         expect(svg, `${sys}:${spec}`).not.toMatch(/(?:NaN|Infinity)/)
       }
     }
+    expect(wallSignPresets.map(({ system }) => system)).toEqual(systems)
+    for (const preset of wallSignPresets) {
+      const doc = instantiateWallSignPreset(preset)
+      const svg = renderToStaticMarkup(<WallSignSvg doc={doc} />)
+      expect(svg, preset.id).toContain('<path')
+      expect(svg, preset.id).not.toMatch(/NaN|Infinity|<image/)
+      expect(deserializeStudioDoc(serializeStudioDoc(doc))).toEqual(doc)
+    }
   })
 
-  it('站名站牌设计器支持全部 6 套模板、多交路双色带、终点站与车站库导入', () => {
-    const templates6 = Object.keys(stationTemplateMeta) as StationTemplateId[]
-    expect(templates6).toHaveLength(6)
-    for (const tpl of templates6) {
+  it('站名站牌设计器渲染全部 10 套模板、多交路双色带和终点站', () => {
+    const stationTemplates = Object.keys(stationTemplateMeta) as StationTemplateId[]
+    expect(stationTemplates).toHaveLength(10)
+    for (const tpl of stationTemplates) {
       const doc = createStationSign(`test-${tpl}`, tpl)
       const svg = renderToStaticMarkup(<StationSignSvg doc={doc} />)
-      expect(svg, tpl).toContain('<svg')
-      expect(svg, tpl).not.toMatch(/(?:NaN|Infinity)/)
+      expect(svg, tpl).toContain(`viewBox="0 0 ${stationTemplateMeta[tpl].width} ${stationTemplateMeta[tpl].height}"`)
+      expect(svg, tpl).not.toMatch(/NaN|Infinity|<image/)
+      expect(deserializeStudioDoc(serializeStudioDoc(doc))).toEqual(doc)
 
       // Terminus variant
       doc.isTerminus = true
@@ -328,6 +574,61 @@ describe('v3.0 Sign Studio 四大设计器核心引擎', () => {
     expect(ggzSvg).not.toMatch(/(?:NaN|Infinity)/)
   })
 
+  it('导入 40 座车站、完整线路库、JR 都区标记与港铁车站色', () => {
+    const sh = linesBySystem('shanghai')
+    expect(sh.map(({ code }) => code)).toEqual([...Array.from({ length: 18 }, (_, i) => String(i + 1)), '浦江', '磁浮', '市域机场', '金山'])
+    expect(sh.slice(-4).map(({ color }) => color)).toEqual(['#999999', '#008b9a', '#1d78aa', '#6b4226'])
+    for (const line of sh) expect(shanghaiColors[line.code]).toBe(line.color)
+    const mtr = linesBySystem('mtr')
+    expect(mtr.map(({ code }) => code)).toEqual(['ISL', 'TWL', 'KTL', 'SIL', 'TKL', 'TCL', 'DRL', 'AEL', 'EAL', 'TML'])
+    for (const line of mtr) expect(mtrColors[line.cn]).toBe(line.color)
+    const jr = linesBySystem('jr')
+    expect(jr.map(({ code }) => code)).toEqual(['JY', 'JC', 'JB', 'JK', 'JT', 'JU', 'JS', 'JA', 'JO', 'JE', 'JH', 'JN', 'JJ', 'JL', 'JM', 'JR'])
+    for (const line of jr) expect(jrColors[line.cn]).toBe(line.color)
+
+    expect(stationDatabase).toHaveLength(40)
+    expect(new Set(stationDatabase.map(({ id }) => id)).size).toBe(40)
+    for (const [system, count] of [['shanghai', 12], ['mtr', 12], ['jr', 12], ['beijing', 4]] as const) {
+      expect(stationDatabase.filter((station) => station.system === system)).toHaveLength(count)
+    }
+    for (const station of stationDatabase) {
+      const codes = new Set(linesBySystem(station.system).map(({ code }) => code))
+      for (const code of [station.primaryLineCode, station.secondaryLineCode, ...station.transfers]) {
+        if (code) expect(codes.has(code), `${station.id}:${code}`).toBe(true)
+      }
+      const stationDoc = buildStationDocFromRecord(station)
+      const wayfindingDoc = buildMainSignFromStation(station)
+      const stationSvg = renderToStaticMarkup(<StationSignSvg doc={stationDoc} />)
+      const wayfindingSvg = renderToStaticMarkup(<MainSignSvg doc={wayfindingDoc} />)
+      expect(stationSvg, station.id).toContain(station.stationCn)
+      expect(stationSvg + wayfindingSvg, station.id).not.toMatch(/NaN|Infinity|<image/)
+      if (station.system === 'mtr') {
+        expect(station.stationColor, station.id).toMatch(/^#[\da-f]{6}$/)
+        expect(stationSvg, station.id).toContain(`fill="${station.stationColor}"`)
+        expect(stationSvg, station.id).toContain('<pattern')
+      }
+      for (const doc of [stationDoc, wayfindingDoc]) expect(deserializeStudioDoc(serializeStudioDoc(doc))).toEqual(doc)
+    }
+
+    const tokyo = buildStationDocFromRecord(stationDatabase.find(({ id }) => id === 'jr-tyo')!)
+    expect(tokyo).toMatchObject({ cityZoneMarks: ['山', '区'], stationCodePrefix: 'JY', stationCodeNum: '01', secondaryCodePrefix: 'JC', secondaryCodeNum: '01' })
+    const svg = renderToStaticMarkup(<StationSignSvg doc={tokyo} />)
+    expect(svg).toMatch(/fill="#ffffff"[^>]*>山<\/text>/)
+    expect(svg).toMatch(/fill="#141923"[^>]*>区<\/text>/)
+    expect(svg).toContain('>JY</text>')
+    expect(svg).toContain('>JC</text>')
+    expect(svg.match(/>01<\/text>/g)).toHaveLength(2)
+    const yokohama = buildStationDocFromRecord(stationDatabase.find(({ id }) => id === 'jr-yhm')!)
+    expect(yokohama.cityZoneMarks).toEqual(['浜'])
+    expect(renderToStaticMarkup(<StationSignSvg doc={yokohama} />)).toContain('>浜</text>')
+
+    const longyang = buildStationDocFromRecord(stationDatabase.find(({ id }) => id === 'sh-lyl')!, 'current', 'sh-psd-strip')
+    expect(longyang).toMatchObject({ id: 'current', template: 'sh-psd-strip' })
+    const strip = new DOMParser().parseFromString(renderToStaticMarkup(<StationSignSvg doc={longyang} />), 'image/svg+xml')
+    expect(strip.querySelectorAll('circle')).toHaveLength(5)
+    for (const name of ['上海科技馆', '世纪公园', '龙阳路', '张江高科', '金科路']) expect(strip.documentElement.textContent).toContain(name)
+  })
+
   it('.sign v3 文档可无损序列化往返，同时保持 v2 兼容', () => {
     const ms = instantiateMainSignPreset(mainSignPresets[0])
     const wall = createWallSign('墙面测试', 'mtr')
@@ -336,6 +637,12 @@ describe('v3.0 Sign Studio 四大设计器核心引擎', () => {
       const json = serializeStudioDoc(doc)
       expect(deserializeStudioDoc(json)).toEqual(doc)
     }
+    const legacyStation = createStationSign('原有港鐵站名牌', 'mtr-mosaic')
+    delete legacyStation.stationColor
+    delete legacyStation.platformNumber
+    const reopenedStation = deserializeStudioDoc(serializeStudioDoc(legacyStation))
+    expect(reopenedStation).toEqual(legacyStation)
+    expect(renderToStaticMarkup(<StationSignSvg doc={legacyStation} />)).toContain(`fill="${legacyStation.primaryColor}"`)
     const v2 = createDocument('自由画布测试')
     expect(deserializeStudioDoc(serializeStudioDoc(v2))).toEqual(v2)
   })

@@ -13,9 +13,10 @@ const fontCache = new Map<string, Promise<string>>()
 function fontData(url: string) {
   let pending = fontCache.get(url)
   if (!pending) {
-    pending = fetch(url).then((response) => {
+    pending = fetch(url).then(async (response) => {
       if (!response.ok) throw new Error('无法读取导出字体。')
-      return response.blob()
+      const bytes = await response.arrayBuffer()
+      return new Blob([bytes], { type: response.headers.get('content-type') ?? 'application/octet-stream' })
     }).then(toDataUrl).catch((error) => {
       fontCache.delete(url)
       throw error
@@ -200,15 +201,19 @@ export async function copyPng(canvas: HTMLCanvasElement) {
   }
 }
 
-export async function exportPdfFromSvg(source: SVGSVGElement, size: { width: number; height: number }, options: { a4: boolean; margin: number }) {
+export async function exportPdfFromSvg(source: SVGSVGElement, size: { width: number; height: number }, options: {
+  a4: boolean; margin: number; physical?: { widthMm: number; heightMm: number }
+}) {
   const [{ jsPDF }] = await Promise.all([import('jspdf'), import('svg2pdf.js')])
   const { width, height } = size
   const margin = options.margin
   if (!Number.isFinite(margin) || margin < 0 || margin > 100) throw new Error('PDF 边距须为 0 到 100 mm。')
-  const widthMm = width * 25.4 / 96
-  const heightMm = height * 25.4 / 96
+  const widthMm = options.physical?.widthMm ?? width * 25.4 / 96
+  const heightMm = options.physical?.heightMm ?? height * 25.4 / 96
+  // jsPDF limits each page edge to 14,400 points (5,080 mm).
+  const fit = Math.min(1, (5080 - margin * 2) / Math.max(widthMm, heightMm))
   const pdf = new jsPDF({ unit: 'mm', orientation: width >= height ? 'landscape' : 'portrait',
-    format: options.a4 ? 'a4' : [widthMm + margin * 2, heightMm + margin * 2], compress: true })
+    format: options.a4 ? 'a4' : [widthMm * fit + margin * 2, heightMm * fit + margin * 2], compress: true })
   const pageW = pdf.internal.pageSize.getWidth()
   const pageH = pdf.internal.pageSize.getHeight()
   const scale = Math.min((pageW - margin * 2) / widthMm, (pageH - margin * 2) / heightMm)

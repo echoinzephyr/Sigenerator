@@ -1,7 +1,8 @@
 import { findLine, type StationPresetRecord } from '../data/stationDatabase'
+import type { Direction } from '../../types/document'
 import {
-  block, createMainSign, group, uid,
-  type BoardSizePreset, type MainSignDoc, type MainSignGroup, type SignThemeMode, type TransitSystem,
+  block, createMainSign, group, jrTrainTypes, uid,
+  type BoardSizePreset, type MainSignBlock, type MainSignDoc, type MainSignGroup, type SignThemeMode, type TransitSystem,
 } from '../types/studio'
 
 export interface MainSignPreset {
@@ -13,6 +14,23 @@ export interface MainSignPreset {
   themeMode: SignThemeMode
   topRibbonColor?: string
   buildGroups: () => MainSignGroup[]
+}
+
+const label = (cn: string, en: string) => block({ type: 'text', layout: '1cn-1en', cn, en, align: 'left' })
+const facility = (symbolId: string) => block({ type: 'facility', symbolId, frame: 'none' })
+const way = (system: TransitSystem, dir: Direction) => block({ type: 'arrow', system, dir })
+const walk = (minutes: string, distance: string) => block({ type: 'transfer-walk', minutes, distance })
+const service = (type: keyof typeof jrTrainTypes) => block({ type: 'jr-train-type', service: type })
+const platform = (code: string, line: string) => block({ type: 'mtr-platform-circle', code, color: findLine('mtr', line).color })
+
+function lineBadge(system: Exclude<TransitSystem, 'beijing'>, code: string, number = '') {
+  const { cn, en, color, darkText } = findLine(system, code)
+  const variant = system === 'shanghai' ? 'sh-square' : system === 'mtr' ? 'mtr-pill' : 'jr-code'
+  return block({ type: 'line-badge', system, variant, code, cn: system === 'jr' ? number : cn, en, color, textMode: darkText ? 'dark' : 'auto' })
+}
+
+function twoRows(topItems: MainSignBlock[], bottomItems: MainSignBlock[]) {
+  return block({ type: 'vertical-split', ratio: 'equal', topAlign: 'left', bottomAlign: 'left', topItems, bottomItems })
 }
 
 export const mainSignPresets: MainSignPreset[] = [
@@ -240,6 +258,96 @@ export const mainSignPresets: MainSignPreset[] = [
         block({ type: 'arrow', system: 'beijing', dir: 'right' }),
       ], 'right'),
     ],
+  },
+  {
+    id: 'ms-sh-longyang-maglev', name: '龙阳路 · 磁浮换乘枢纽', system: 'shanghai', category: '机场与铁路',
+    sizePreset: '1x10', themeMode: 'dark-gray', topRibbonColor: '#008b9a',
+    buildGroups: () => [group([way('shanghai', 'left'), facility('sh-maglev'), label('磁浮列车', 'Maglev to Pudong Airport'), walk('3', '180')]),
+      group([lineBadge('shanghai', '16'), lineBadge('shanghai', '18'), way('shanghai', 'right')], 'right')],
+  },
+  {
+    id: 'ms-sh-xujiahui-split', name: '徐家汇 · 双层换乘', system: 'shanghai', category: '双层综合导向',
+    sizePreset: '2x10', themeMode: 'dark-gray', topRibbonColor: '#e4002b',
+    buildGroups: () => [group([twoRows(
+      [way('shanghai', 'up-left'), lineBadge('shanghai', '1'), label('1号线站台', 'Line 1 Platforms')],
+      [way('shanghai', 'down-right'), lineBadge('shanghai', '9'), lineBadge('shanghai', '11'), label('换乘通道', 'Transfer Passage')],
+    )], 'center')],
+  },
+  {
+    id: 'ms-sh-jingan-white', name: '静安寺 · 白底综合导向', system: 'shanghai', category: '单层综合导向',
+    sizePreset: '1x10', themeMode: 'light-gray', topRibbonColor: '#97d700',
+    buildGroups: () => [group([way('shanghai', 'left'), lineBadge('shanghai', '7'), lineBadge('shanghai', '14'), label('换乘', 'Transfer')]),
+      group([block({ type: 'exit-badge', style: 'sh-yellow', code: '1' }), label('静安寺', 'Jing’an Temple'), facility('sh-bus-hub'), way('shanghai', 'right')], 'right')],
+  },
+  {
+    id: 'ms-sh-south-railway', name: '上海南站 · 铁路换乘', system: 'shanghai', category: '机场与铁路',
+    sizePreset: '1x8', themeMode: 'dark-gray', topRibbonColor: '#6b4226',
+    buildGroups: () => [group([way('shanghai', 'up'), facility('sh-suburban-rail'), label('金山铁路', 'Jinshan Railway'), facility('sh-out-transfer'), walk('5', '350')], 'center')],
+  },
+  {
+    id: 'ms-sh-pudong-airport', name: '浦东1号2号航站楼 · 市域机场线', system: 'shanghai', category: '机场与铁路',
+    sizePreset: '1x10', themeMode: 'light-gray', topRibbonColor: '#1d78aa',
+    buildGroups: () => [group([way('shanghai', 'left'), lineBadge('shanghai', '市域机场'), label('往虹桥2号航站楼', 'To Hongqiao Airport T2')]),
+      group([facility('sh-ticket-machine'), facility('sh-service-center'), way('shanghai', 'right')], 'right')],
+  },
+  {
+    id: 'ms-mtr-admiralty-platforms', name: '金鐘 · 四綫月台分流', system: 'mtr', category: '双层综合导向',
+    sizePreset: '2x10', themeMode: 'dark-blue', topRibbonColor: '#53b7e8',
+    buildGroups: () => [group([twoRows(
+      [way('mtr', 'up-left'), platform('1', 'TWL'), lineBadge('mtr', 'TWL'), platform('3', 'ISL'), lineBadge('mtr', 'ISL')],
+      [way('mtr', 'down-right'), platform('7', 'EAL'), lineBadge('mtr', 'EAL'), platform('5', 'SIL'), lineBadge('mtr', 'SIL')],
+    )], 'center')],
+  },
+  {
+    id: 'ms-mtr-hong-kong-checkin', name: '香港站 · 機場快綫預辦登機', system: 'mtr', category: '機場快綫',
+    sizePreset: '1x10', themeMode: 'dark-blue', topRibbonColor: '#00888a',
+    buildGroups: () => [group([way('mtr', 'left'), facility('mtr-airport-express'), lineBadge('mtr', 'AEL')]),
+      group([facility('mtr-intown-checkin'), label('市區預辦登機', 'In-town Check-in'), way('mtr', 'right')], 'right')],
+  },
+  {
+    id: 'ms-mtr-east-rail-first-class', name: '東鐵綫 · 頭等車廂候車區', system: 'mtr', category: '月台与大堂导向',
+    sizePreset: '1x8', themeMode: 'dark-blue', topRibbonColor: '#53b7e8',
+    buildGroups: () => [group([platform('1', 'EAL'), facility('mtr-first-class'), label('頭等車廂候車區', 'First Class Boarding Area'), way('mtr', 'right')], 'center')],
+  },
+  {
+    id: 'ms-mtr-lo-wu', name: '羅湖 · 過境口岸導向', system: 'mtr', category: '出入口导向',
+    sizePreset: '1x8', themeMode: 'dark-blue', topRibbonColor: '#53b7e8',
+    buildGroups: () => [group([way('mtr', 'up'), facility('mtr-boundary'), label('羅湖管制站', 'Lo Wu Control Point'), facility('mtr-accessible-toilet')], 'center')],
+  },
+  {
+    id: 'ms-mtr-tst-interchange', name: '尖沙咀 · 步行轉乘尖東', system: 'mtr', category: '月台与大堂导向',
+    sizePreset: '1x10', themeMode: 'dark-blue', topRibbonColor: '#923011',
+    buildGroups: () => [group([block({ type: 'exit-badge', style: 'mtr-yellow', code: 'L6' }), lineBadge('mtr', 'TML'),
+      label('往尖東站', 'To East Tsim Sha Tsui'), walk('6', '400'), way('mtr', 'right')], 'center')],
+  },
+  {
+    id: 'ms-jr-tokyo-shinkansen-gates', name: '東京駅 · 新幹線乗換改札', system: 'jr', category: '番线与改札案内',
+    sizePreset: '1x10', themeMode: 'dark-gray', topRibbonColor: '#008c3c',
+    buildGroups: () => [group([way('jr', 'left'), facility('jr-shinkansen'), service('新幹線'), label('東北・上越・北陸', 'Tōhoku · Jōetsu · Hokuriku')]),
+      group([facility('jr-ticket-gate'), label('乗換改札', 'Transfer Gates'), way('jr', 'right')], 'right')],
+  },
+  {
+    id: 'ms-jr-shinjuku-busta', name: '新宿駅 · 南口とバスタ新宿', system: 'jr', category: '出入口导向',
+    sizePreset: '1x10', themeMode: 'jr-yellow',
+    buildGroups: () => [group([way('jr', 'left'), block({ type: 'exit-badge', style: 'jr-yellow', code: '南口' }), label('南口', 'South Exit')]),
+      group([facility('jr-bus-terminal'), label('バスタ新宿', 'Shinjuku Expressway Bus Terminal'), way('jr', 'right')], 'right')],
+  },
+  {
+    id: 'ms-jr-akihabara', name: '秋葉原駅 · 三線乗換', system: 'jr', category: '番线与改札案内',
+    sizePreset: '1x10', themeMode: 'dark-gray', topRibbonColor: '#ffd400',
+    buildGroups: () => [group([way('jr', 'up'), lineBadge('jr', 'JY', '03'), lineBadge('jr', 'JK', '28'), lineBadge('jr', 'JB', '19'),
+      service('各駅停車'), label('中央・総武線', 'Chūō-Sōbu Line')], 'center')],
+  },
+  {
+    id: 'ms-jr-narita-express', name: '成田エクスプレス · 空港方面', system: 'jr', category: '机场与铁路',
+    sizePreset: '1x10', themeMode: 'dark-gray', topRibbonColor: '#0067c0',
+    buildGroups: () => [group([lineBadge('jr', 'JO', '19'), facility('jr-limited-express'), service('特急'),
+      label('成田エクスプレス', 'Narita Express'), facility('jr-reserved-machine'), way('jr', 'right')], 'center')],
+  },
+  {
+    id: 'ms-jr-yokohama-transfer', name: '横浜駅 · 湘南新宿ライン乗換', system: 'jr', category: '番线与改札案内',
+    sizePreset: '1x10', themeMode: 'dark-gray', topRibbonColor: '#e21f26',
+    buildGroups: () => [group([way('jr', 'up-right'), lineBadge('jr', 'JS', '13'), label('新宿・大宮方面', 'for Shinjuku & Ōmiya'), service('快速'), facility('jr-green-car')], 'center')],
   },
 ]
 

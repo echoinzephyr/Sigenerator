@@ -281,6 +281,7 @@ export function RightInspector({ doc, selection, fonts, notify }: InspectorProps
                 <option value="ellipse">圆 / 椭圆</option><option value="line">线条</option>
                 <option value="triangle">正三角形 (警告)</option><option value="inverted-triangle">倒三角形 (让行)</option>
                 <option value="octagon">正八边形 (停)</option>
+                {node.path && <option value="path">矢量路径</option>}
               </select>
             </label>
             <div className="fields-grid">

@@ -471,6 +471,7 @@ export function SettingsModal({ fonts, recentCount, assetCount, onClearRecent, o
                     ['mainsign', '导向'],
                     ['wall', '墙面'],
                     ['stasign', '站牌'],
+                    ['gbsign', '国标'],
                     ['freeboard', '自由'],
                   ] as [DesignerKind, string][]).map(([id, lbl]) => (
                     <button key={id} type="button" className={settings.defaultDesigner === id ? 'active' : ''}

@@ -1,5 +1,8 @@
 import { z } from 'zod'
-import type { Direction, SignDocument } from '../../types/document'
+import { pictogramsById } from '../../assets/pictograms'
+import { colorSchema, directions, type Direction, type SignDocument } from '../../types/document'
+import { GB_SPEED_IDS } from '../../standards/gb5768Spec'
+import { gbCatalogById, gbServiceFacilities, type GbCatalogEntry } from '../gbsign/gbCatalog'
 
 export type TransitSystem = 'shanghai' | 'mtr' | 'jr' | 'beijing'
 
@@ -39,6 +42,13 @@ export type GroupAlign = 'left' | 'center' | 'equidistant' | 'right'
 
 export type LineBadgeVariant = 'sh-square' | 'mtr-pill' | 'jr-code' | 'bj-classic' | 'bj-ribbon'
 
+export const jrTrainTypes = {
+  快速: { en: 'Rapid', color: '#c62d34' },
+  特急: { en: 'Limited Express', color: '#a82a59' },
+  各駅停車: { en: 'Local', color: '#2e6e52' },
+  新幹線: { en: 'Shinkansen', color: '#00804b' },
+} as const
+
 export type BlockKind =
   | { type: 'line-badge'; system: TransitSystem; variant: LineBadgeVariant; code: string; cn: string; en: string; color: string; textMode?: 'auto' | 'light' | 'dark' }
   | { type: 'arrow'; system: TransitSystem; dir: Direction }
@@ -47,6 +57,9 @@ export type BlockKind =
   | { type: 'facility'; symbolId: string; frame: 'none' | 'square' | 'color-square'; bgColor?: string }
   | { type: 'divider'; style: 'line' | 'spacer-sm' | 'spacer-md' | 'spacer-lg' }
   | { type: 'ribbon-tag'; label: string; en: string; color: string; textMode?: 'auto' | 'light' | 'dark' }
+  | { type: 'mtr-platform-circle'; code: string; color?: string }
+  | { type: 'jr-train-type'; service: keyof typeof jrTrainTypes; en?: string; color?: string }
+  | { type: 'transfer-walk'; minutes: string; distance: string; color?: string }
   | { type: 'vertical-split'; ratio: 'equal' | 'top-wide' | 'bottom-wide'; topAlign: 'left' | 'center' | 'right'; bottomAlign: 'left' | 'center' | 'right'; topItems: MainSignBlock[]; bottomItems: MainSignBlock[] }
   | { type: 'scale-wrapper'; mode: 'ribbon' | 'center' | 'bottom'; child: MainSignBlock }
   | { type: 'custom-svg'; name: string; dataUrl: string; aspectRatio: number }
@@ -106,13 +119,17 @@ export interface WallSignDoc {
 }
 
 // ══════════════ 3. Station Nameplate Designer (3-Step Wizard) ══════════════
-export type StationTemplateId = 'sh-platform' | 'mtr-mosaic' | 'jr-east' | 'jr-pillar' | 'bj-standard' | 'bj-roof'
+export type StationTemplateId = 'sh-platform' | 'sh-wall-name' | 'sh-psd-strip' | 'mtr-mosaic' | 'mtr-platform-strip' | 'jr-east' | 'jr-pillar' | 'jr-hanging-band' | 'bj-standard' | 'bj-roof'
 
 export const stationTemplateMeta: Record<StationTemplateId, { name: string; system: TransitSystem; desc: string; width: number; height: number }> = {
   'sh-platform': { name: '上海地铁屏蔽门站名牌', system: 'shanghai', desc: '经典白底线路色带 + 当前站高亮与换乘色点', width: 960, height: 340 },
+  'sh-wall-name': { name: '上海地铁站台大字墙牌', system: 'shanghai', desc: '深灰或白底站名、线路色带与换乘方块', width: 1100, height: 300 },
+  'sh-psd-strip': { name: '上海地铁屏蔽门五站进度条', system: 'shanghai', desc: '五站进度、换乘线路与行车方向', width: 1100, height: 260 },
   'mtr-mosaic': { name: '港铁 MTR 马赛克站名牌', system: 'mtr', desc: '细密纸皮石马赛克底纹 + 港铁宋/Myriad 双语', width: 960, height: 420 },
+  'mtr-platform-strip': { name: '港铁月台编号方向灯箱', system: 'mtr', desc: '深蓝底、圆形月台号与双语行车方向', width: 960, height: 250 },
   'jr-east': { name: 'JR 东日本站名标 (駅名標)', system: 'jr', desc: '振假名 + 粗框站号 + 横贯色带与双语邻站', width: 960, height: 480 },
   'jr-pillar': { name: 'JR 柱式竖版站名牌', system: 'jr', desc: '经典竖排汉字 + 平假名 + 站号方框', width: 280, height: 760 },
+  'jr-hanging-band': { name: 'JR 悬挂式番线站名牌', system: 'jr', desc: '大号番线、振假名站名与双语邻站', width: 1040, height: 320 },
   'bj-standard': { name: '北京地铁站名站牌', system: 'beijing', desc: '支持普通站、终点站与双交路双色带站台', width: 960, height: 480 },
   'bj-roof': { name: '北京地铁双面屋顶地徽', system: 'beijing', desc: '车站出入口双面悬挂式屋顶站名地徽', width: 960, height: 560 },
 }
@@ -155,10 +172,53 @@ export interface StationSignDoc {
   prevEn: string
   nextBranches: [BranchTarget, BranchTarget]
   transferColors: string[]
+  transferCodes?: string[]
+  stationColor?: string
+  cityZoneMarks?: string[]
+  secondaryCodePrefix?: string
+  secondaryCodeNum?: string
+  wallTone?: 'dark' | 'white'
+  platformNumber?: string
+  routeStartCn?: string
+  routeEndCn?: string
 }
 
-export type DesignerKind = 'mainsign' | 'wall' | 'stasign' | 'freeboard'
-export type StudioDocument = MainSignDoc | WallSignDoc | StationSignDoc | SignDocument
+const gbText = z.string().max(160)
+const gbDirection = z.enum(directions)
+const gbFacilityIdSet: ReadonlySet<string> = new Set(gbServiceFacilities.map(({ id }) => id))
+const gbAuxiliarySchema = z.object({
+  entryId: z.string().refine((id) => gbCatalogById.get(id)?.category === 'auxiliary'),
+  text: gbText,
+  direction: gbDirection,
+})
+
+const gbSignSchema = z.object({
+  version: z.literal(3),
+  designer: z.literal('gbsign'),
+  id: z.string().min(1),
+  name: z.string().min(1),
+  entryId: z.string().refine((id) => gbCatalogById.has(id)),
+  speed: z.enum(GB_SPEED_IDS),
+  text: gbText,
+  english: gbText,
+  route: gbText,
+  exit: gbText,
+  value: gbText,
+  direction: gbDirection,
+  rows: z.array(z.object({ name: gbText, distance: gbText, direction: gbDirection })).min(2).max(5),
+  lanes: z.array(z.object({ name: gbText, value: gbText, direction: gbDirection })).min(2).max(5),
+  facilities: z.array(z.string().refine((id) => gbFacilityIdSet.has(id))).max(gbServiceFacilities.length)
+    .refine((items) => new Set(items).size === items.length),
+  symbol: z.string().refine((id) => pictogramsById.has(id)).optional(),
+  palette: z.enum(['standard', 'blue', 'green', 'yellow', 'fluorescent', 'orange', 'pink']),
+  frameColor: colorSchema.optional(),
+  dimensions: z.boolean(),
+  auxiliary: gbAuxiliarySchema.optional(),
+})
+
+export type GbSignDoc = z.infer<typeof gbSignSchema>
+export type DesignerKind = 'mainsign' | 'wall' | 'stasign' | 'gbsign' | 'freeboard'
+export type StudioDocument = MainSignDoc | WallSignDoc | StationSignDoc | GbSignDoc | SignDocument
 
 export function isMainSign(doc: StudioDocument): doc is MainSignDoc {
   return doc.version === 3 && doc.designer === 'mainsign'
@@ -169,12 +229,55 @@ export function isWallSign(doc: StudioDocument): doc is WallSignDoc {
 export function isStationSign(doc: StudioDocument): doc is StationSignDoc {
   return doc.version === 3 && doc.designer === 'stasign'
 }
+export function isGbSign(doc: StudioDocument): doc is GbSignDoc {
+  return doc.version === 3 && doc.designer === 'gbsign'
+}
 export function isFreeboard(doc: StudioDocument): doc is SignDocument {
   return doc.version === 2
 }
 
 export function uid() {
   return crypto.randomUUID()
+}
+
+export function gbSignDefaults(entry: GbCatalogEntry): Omit<GbSignDoc, 'version' | 'designer' | 'id' | 'name' | 'speed' | 'dimensions'> {
+  const values = {
+    speed: entry.layout === 'zone' || entry.variant === 'advisory' ? '30' : '80',
+    height: '4.5', width: '3', weight: '20', axle: '10', minimum: '60', slope: '7', occupancy: '2+',
+    distance: entry.variant === 'short' ? '300 m' : entry.id === 'expressway-example-gap' ? '50 m' : '1 km',
+  }
+  const isTourism = entry.category === 'tourism'
+  return {
+    entryId: entry.id,
+    text: entry.text ?? (entry.layout === 'exit' ? '苏州' : entry.layout === 'notice' ? entry.name : ''),
+    english: entry.english ?? (entry.layout === 'exit' && !entry.text ? 'Suzhou' : ''),
+    route: entry.route ?? '',
+    exit: '128',
+    value: entry.value ? values[entry.value] : entry.layout === 'post' ? '128' : entry.layout === 'hectometer' ? '8' : '',
+    direction: entry.direction ?? 'right',
+    palette: 'standard',
+    rows: [
+      { name: isTourism ? '西湖景区' : '苏州', distance: '12 km', direction: 'up' },
+      { name: isTourism ? '灵隐寺' : '无锡', distance: '48 km', direction: 'left' },
+      { name: isTourism ? '龙井村' : '上海', distance: '85 km', direction: 'right' },
+    ],
+    lanes: [
+      { name: '苏州', value: '120', direction: 'down' },
+      { name: '上海', value: '100', direction: 'down' },
+      { name: '无锡', value: '80', direction: 'down-right' },
+    ],
+    facilities: entry.id === 'expressway-76' || entry.id === 'road-guide-20'
+      ? ['parking', 'restroom'] : ['gb-fuel', 'gb-ev-charge', 'gb-restaurant', 'restroom'],
+  }
+}
+
+export function createGbSign(entryId = 'road-guide-8', name?: string, id: string = uid()): GbSignDoc {
+  const entry = gbCatalogById.get(entryId) ?? gbCatalogById.get('road-guide-8')!
+  return {
+    version: 3, designer: 'gbsign', id, name: name ?? entry.name,
+    speed: entry.category === 'expressway' ? '100-120' : '40-70', dimensions: false,
+    ...gbSignDefaults(entry),
+  }
 }
 
 export function block(kind: BlockKind): MainSignBlock {
@@ -261,11 +364,12 @@ export function createStationSign(name = '新建站名站牌', template: Station
       transferColors: [],
     }
   }
-  if (template === 'mtr-mosaic') {
+  if (stationTemplateMeta[template].system === 'mtr') {
     return {
       version: 3, designer: 'stasign', id: uid(), name, template,
       stationCn: '中環', stationEn: 'Central', twoLineEn: false, ruby: '',
       stationCodePrefix: '', stationCodeNum: '', extraTranslation: '',
+      stationColor: '#a2272c', platformNumber: '1',
       primaryLineName: '港島綫', primaryLineEn: 'Island Line', primaryLineCode: 'ISL', primaryColor: '#0071ce',
       multiBranch: false,
       secondaryLineName: '荃灣綫', secondaryLineEn: 'Tsuen Wan Line', secondaryLineCode: 'TWL', secondaryColor: '#e2231a',
@@ -278,11 +382,12 @@ export function createStationSign(name = '新建站名站牌', template: Station
       transferColors: ['#e2231a'],
     }
   }
-  if (template === 'jr-east' || template === 'jr-pillar') {
+  if (stationTemplateMeta[template].system === 'jr') {
     return {
       version: 3, designer: 'stasign', id: uid(), name, template,
       stationCn: '東 京', stationEn: 'Tōkyō', twoLineEn: false, ruby: 'とうきょう',
       stationCodePrefix: 'JY', stationCodeNum: '01', extraTranslation: '东京  ·  도쿄',
+      cityZoneMarks: ['山', '区'], secondaryCodePrefix: 'JC', secondaryCodeNum: '01', platformNumber: '4',
       primaryLineName: '山手線', primaryLineEn: 'Yamanote Line', primaryLineCode: 'JY', primaryColor: '#9acd32',
       multiBranch: false,
       secondaryLineName: '中央線', secondaryLineEn: 'Chūō Line', secondaryLineCode: 'JC', secondaryColor: '#f15a22',
@@ -296,7 +401,7 @@ export function createStationSign(name = '新建站名站牌', template: Station
     }
   }
   return {
-    version: 3, designer: 'stasign', id: uid(), name, template: 'sh-platform',
+    version: 3, designer: 'stasign', id: uid(), name, template,
     stationCn: '人民广场', stationEn: 'People’s Square', twoLineEn: false, ruby: '',
     stationCodePrefix: '2', stationCodeNum: '', extraTranslation: '',
     primaryLineName: '2号线', primaryLineEn: 'Line 2', primaryLineCode: '2', primaryColor: '#97d700',
@@ -309,12 +414,15 @@ export function createStationSign(name = '新建站名站牌', template: Station
       { stationCn: '新闸路', stationEn: 'Xinzha Road', lineCode: '1', lineCn: '1号线', lineEn: 'Line 1', lineColor: '#e4002b' },
     ],
     transferColors: ['#e4002b', '#0094d8'],
+    transferCodes: ['1', '8'], wallTone: 'dark', routeStartCn: '陆家嘴', routeEndCn: '静安寺',
   }
 }
 
-export const studioV3Schema = z.object({
+const transitV3Schema = z.object({
   version: z.literal(3),
   designer: z.enum(['mainsign', 'wall', 'stasign']),
   id: z.string().min(1),
   name: z.string().min(1),
 }).passthrough()
+
+export const studioV3Schema = z.union([gbSignSchema, transitV3Schema])

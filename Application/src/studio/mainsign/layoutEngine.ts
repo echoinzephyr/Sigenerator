@@ -1,6 +1,6 @@
 import {
-  boardSizePresets, uid,
-  type BoardSizePreset, type GroupAlign, type MainSignBlock, type MainSignFace, type MainSignGroup,
+  boardSizePresets, jrTrainTypes, uid,
+  type BlockKind, type BoardSizePreset, type GroupAlign, type MainSignBlock, type MainSignFace, type MainSignGroup, type TransitSystem,
 } from '../types/studio'
 
 export interface PlacedBlock {
@@ -42,12 +42,17 @@ export interface FaceLayout {
   dividers: PlacedDivider[]
 }
 
-function textWidthEstimate(text: string, fontSize: number) {
+export function textWidthEstimate(text: string, fontSize: number) {
   let units = 0
   for (const ch of Array.from(text)) {
     units += (ch.codePointAt(0) ?? 0) > 0x2ff ? 1.02 : 0.58
   }
   return Math.max(fontSize * 1.4, units * fontSize)
+}
+
+export function transferWalkLabel({ minutes, distance }: Extract<BlockKind, { type: 'transfer-walk' }>, system: TransitSystem) {
+  const time = system === 'jr' ? `徒歩約 ${minutes} 分` : system === 'mtr' ? `約 ${minutes} 分鐘` : `约 ${minutes} 分钟`
+  return [minutes.trim() && time, distance.trim() && `${distance} m`].filter(Boolean).join(' · ')
 }
 
 /** Compute natural width for a block given available slot height h */
@@ -99,6 +104,14 @@ export function measureBlockWidth(item: MainSignBlock, h: number): number {
       const w = Math.max(textWidthEstimate(k.label, h * 0.36), textWidthEstimate(k.en, h * 0.2))
       return Math.round(Math.max(h * 1.3, w + h * 0.48))
     }
+    case 'mtr-platform-circle':
+      return Math.round(h * 0.94)
+    case 'jr-train-type': {
+      const english = k.en ?? jrTrainTypes[k.service]?.en ?? ''
+      return Math.round(Math.max(textWidthEstimate(k.service, h * 0.30), textWidthEstimate(english, h * 0.15)) + h * 0.46)
+    }
+    case 'transfer-walk':
+      return Math.round(textWidthEstimate(transferWalkLabel(k, 'jr'), h * 0.23) + h * 0.42)
     case 'vertical-split': {
       const topRatio = k.ratio === 'top-wide' ? 0.6 : k.ratio === 'bottom-wide' ? 0.38 : 0.48
       const botRatio = k.ratio === 'top-wide' ? 0.38 : k.ratio === 'bottom-wide' ? 0.6 : 0.48

@@ -1,5 +1,6 @@
 import { directions, nodeBase, type BoardStyle, type Direction, type NodeOf, type SceneNode, type StandardId } from '../types/document'
 import { directionLabels } from './arrows'
+import { linesBySystem } from '../studio/data/stationDatabase'
 
 export interface TemplateField {
   key: string
@@ -17,6 +18,7 @@ export interface Template {
   board: BoardStyle
   fields: TemplateField[]
   layout: (params: Record<string, string>) => SceneNode[]
+  boardOverrides?: (params: Record<string, string>) => Partial<BoardStyle>
 }
 
 export const C = {
@@ -38,19 +40,16 @@ export const C = {
 }
 
 export const shanghaiColors: Record<string, string> = {
-  '1': '#e4002b', '2': '#97d700', '3': '#fcd600', '4': '#5f259f', '5': '#af1685', '6': '#d40068',
-  '7': '#ed6f00', '8': '#0094d8', '9': '#71c5e8', '10': '#c1a7e2', '11': '#76232f', '12': '#007a53',
-  '13': '#e782a9', '14': '#626034', '15': '#b59a50', '16': '#32bcae', '17': '#b85a4f', '18': '#c4984f',
-  '浦江': '#a6a8aa', '市域机场': '#1d78aa',
+  ...Object.fromEntries(linesBySystem('shanghai').map((line) => [line.code, line.color])),
 }
-export const mtrColors: Record<string, string> = {
-  觀塘綫: '#00ab4e', 荃灣綫: '#e2231a', 港島綫: '#0071ce', 南港島綫: '#b6bd00',
-  將軍澳綫: '#7d499d', 東涌綫: '#f7943e', 迪士尼綫: '#f173ac', 機場快綫: '#00888a',
-  東鐵綫: '#53b7e8', 屯馬綫: '#923011',
-}
+export const mtrColors: Record<string, string> = Object.fromEntries(linesBySystem('mtr').map((line) => [line.cn, line.color]))
+const jrLines = linesBySystem('jr')
+export const jrLineColors: Record<string, string> = Object.fromEntries(jrLines.map((line) => [line.code, line.color]))
 export const jrColors: Record<string, string> = {
-  山手線: '#9acd32', 中央線: '#f15a22', 京浜東北線: '#00b2e5', 総武線: '#ffd400',
-  埼京線: '#00ac9a', 横須賀線: '#0067c0', JR東日本: '#008c3c', JR西日本: '#0072bc',
+  ...Object.fromEntries(jrLines.map((line) => [line.cn, line.color])),
+  // Keep the names stored by older freeboard templates resolvable.
+  中央線: jrLineColors.JC, 総武線: jrLineColors.JB, 横須賀線: jrLineColors.JO,
+  JR東日本: jrLineColors.JR, JR西日本: '#0072bc',
 }
 
 export const field = (key: string, label: string, value: string): TemplateField => ({ key, label, value })
@@ -81,7 +80,7 @@ export const icon = (symbol: string, x: number, y: number, size: number, color =
 
 export const shanghaiLineBadge = (id: string, line: string, x: number, y: number, detailed = false) => {
   const clean = line.trim()
-  const bg = shanghaiColors[clean] ?? C.blue
+  const bg = Object.hasOwn(shanghaiColors, clean) ? shanghaiColors[clean] : C.blue
   const fg = ['2', '3', '15', '18'].includes(clean) ? C.black : C.white
   const isNumeric = /^\d+$/.test(clean)
   if (detailed && isNumeric) {

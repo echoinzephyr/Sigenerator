@@ -2,6 +2,7 @@ import { useId, type Ref } from 'react'
 import { fontFamily, mtrLatin } from '../assets/fonts'
 import { pictogramsById } from '../assets/pictograms'
 import { resolveArrowGeometry } from '../standards/arrows'
+import { GB_COLORS } from '../standards/gb5768Spec'
 import { resolvePattern } from '../standards/minecraft/patterns'
 import { canvasSize, type NodeOf, type SceneNode, type SignDocument } from '../types/document'
 
@@ -130,6 +131,19 @@ function BadgeLayer({ node, doc, uid }: { node: NodeOf<'badge'>; doc: SignDocume
   const clipId = uid + '-badge-' + node.id.replace(/[^a-z\d-]/gi, '')
 
   // 1. GB 5768 Speed limit, end-of-limit, min-speed, height-limit, weight-limit & MTR circular platform badges
+  if (kind === 'gb-width-limit' || kind === 'gb-axle-limit') {
+    const sw = Math.min(w, h) * .1
+    const widthLimit = kind === 'gb-width-limit'
+    const size = Math.min(h * .38, w * .55 / Math.max(1, Array.from(label).length * .65))
+    return <g fontFamily={font} textAnchor="middle" fontWeight={800} fill={color}>
+      <ellipse cx={w / 2} cy={h / 2} rx={(w - sw) / 2} ry={(h - sw) / 2} fill={background} stroke={accent ?? GB_COLORS.red} strokeWidth={sw} />
+      {widthLimit
+        ? <path d="M12 40L25 50L12 60Z M88 40L75 50L88 60Z" transform={`scale(${w / 100} ${h / 100})`} />
+        : <path d="M29 62H71V68H29Z M26 56H35V76H26Z M65 56H74V76H65Z" transform={`scale(${w / 100} ${h / 100})`} />}
+      <text x={w / 2} y={h * (widthLimit ? .5 : .43) + size * .35} fontSize={size}>{label}</text>
+    </g>
+  }
+
   if (kind === 'gb-limit' || kind === 'gb-weight-limit') {
     const sw = Math.min(w, h) * 0.105
     const textSize = Math.min(h * 0.44, w / Math.max(1.5, label.length * 0.6))
@@ -288,7 +302,8 @@ function BadgeLayer({ node, doc, uid }: { node: NodeOf<'badge'>; doc: SignDocume
 
   // 8. Default badges: metro-line, exit-sign (Shanghai yellow exit), platform (JR platform number)
   const r = kind === 'metro-line' ? h * 0.16 : kind === 'exit-sign' ? h * 0.1 : 0
-  const textSize = Math.min(h * (kind === 'platform' ? 0.7 : 0.62), (w * 0.88) / Math.max(1, label.length * 0.6))
+  const labelUnits = Array.from(label).reduce((units, char) => units + ((char.codePointAt(0) ?? 0) > 0x2ff ? 1 : 0.6), 0)
+  const textSize = Math.min(h * (kind === 'platform' ? 0.7 : 0.62), (w * 0.88) / Math.max(1, labelUnits))
   return <g fontFamily={font} fontWeight={800} textAnchor="middle">
     <rect width={w} height={h} rx={r} fill={background} />
     <text x={w / 2} y={h / 2 + textSize * 0.35} fill={color} fontSize={textSize}>{label}</text>
@@ -354,6 +369,8 @@ function Layer({ node, doc, uid }: { node: SceneNode; doc: SignDocument; uid: st
     case 'arrow': return <Arrow node={node} />
     case 'shape': {
       const { color, stroke, strokeWidth } = node
+      if (node.kind === 'path') return <path d={node.path} transform={`scale(${w / 100} ${h / 100})`} fill={color}
+        stroke={stroke} strokeWidth={strokeWidth} vectorEffect="non-scaling-stroke" />
       if (node.kind === 'ellipse') return <ellipse cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} fill={color} stroke={stroke} strokeWidth={strokeWidth} />
       if (node.kind === 'triangle') return <path d={'M' + w / 2 + ' 0L' + w + ' ' + h + 'H0Z'} fill={color} stroke={stroke} strokeWidth={strokeWidth} strokeLinejoin="round" />
       if (node.kind === 'inverted-triangle') return <path d={'M0 0H' + w + 'L' + w / 2 + ' ' + h + 'Z'} fill={color} stroke={stroke} strokeWidth={strokeWidth} strokeLinejoin="round" />
@@ -392,7 +409,7 @@ function Layer({ node, doc, uid }: { node: SceneNode; doc: SignDocument; uid: st
       return <g>
         {node.frame === 'circle' && <ellipse cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} fill={node.background ?? '#000000'} />}
         {node.frame === 'square' && <rect width={w} height={h} rx={size * .14} fill={node.background ?? '#000000'} />}
-        {item && <g transform={`translate(${(w - inner) / 2} ${(h - inner) / 2}) scale(${scale})`} fill={node.color}>
+        {item && <g transform={`translate(${(w - inner) / 2 + (node.mirror ? inner : 0)} ${(h - inner) / 2}) scale(${node.mirror ? -scale : scale} ${scale})`} fill={node.color}>
           {item.paths.map((entry, index) => (
             <path key={index} d={entry.d} fillRule={entry.fillRule} opacity={entry.opacity} />
           ))}
