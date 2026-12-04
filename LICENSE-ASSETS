@@ -1,0 +1,25 @@
+Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)
+
+Copyright (c) 2026 Josinns
+
+Scope:
+This license applies to the original creative, visual, and documentation assets in Sign Generation, including:
+- Built-in vector sign templates, presets, and pictogram sets authored for this project
+- Built-in station database presets and sample works
+- Project documentation, screenshots, and visual reference materials
+
+Summary of Terms:
+- Attribution (BY): You must give appropriate credit, provide a link to the license, and indicate if changes were made.
+- NonCommercial (NC): You may not use the material for commercial purposes.
+- ShareAlike (SA): If you remix, transform, or build upon the material, you must distribute your contributions under the same license as the original.
+
+Full Legal Code:
+https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+
+Human-Readable Summary (Simplified Chinese):
+https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans
+
+Notes:
+1. Source code of the Sign Generation desktop application is licensed separately under GNU General Public License v3.0 (see LICENSE).
+2. Third-party fonts bundled in Application/public/fonts/ (Noto Sans SC, Inter, JetBrains Mono, Fusion Pixel) remain under their respective SIL Open Font License 1.1 notices.
+3. Original works created and exported by users with this tool are not restricted by this asset license, subject to applicable transit agency trademarks and national standards.
