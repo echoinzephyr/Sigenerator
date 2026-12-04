@@ -1,0 +1,35 @@
+name: sign_generation
+description: "独立导视牌/标识设计桌面工具 — Sign Generation"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # ── State management ──
+  flutter_riverpod: ^2.6.1
+
+  # ── Desktop window control ──
+  window_manager: ^0.4.2
+
+  # ── Fonts (Inter for UI, JetBrains Mono for technical readouts) ──
+  google_fonts: ^6.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/textures/arrows/
+    - assets/textures/roads/
+    - assets/textures/backgrounds/

@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Sign Generation - Export &amp; File Management</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "outline-variant": "#424656",
+                        "inverse-primary": "#0054d6",
+                        "on-secondary": "#003824",
+                        "on-secondary-container": "#00311f",
+                        "tertiary-container": "#cc4204",
+                        "surface-container": "#202020",
+                        "surface-tint": "#b3c5ff",
+                        "inverse-on-surface": "#303030",
+                        "surface-container-lowest": "#0e0e0e",
+                        "secondary-container": "#00a572",
+                        "on-secondary-fixed": "#002113",
+                        "tertiary": "#ffb59d",
+                        "on-tertiary-fixed-variant": "#832600",
+                        "surface-dim": "#131313",
+                        "secondary-fixed": "#6ffbbe",
+                        "on-tertiary": "#5d1900",
+                        "on-primary-fixed-variant": "#003fa4",
+                        "on-error": "#690005",
+                        "surface-bright": "#393939",
+                        "on-tertiary-container": "#fff6f4",
+                        "on-primary": "#002b75",
+                        "inverse-surface": "#e5e2e1",
+                        "tertiary-fixed": "#ffdbd0",
+                        "surface-container-low": "#1b1b1c",
+                        "primary-fixed-dim": "#b3c5ff",
+                        "on-tertiary-fixed": "#390c00",
+                        "on-secondary-fixed-variant": "#005236",
+                        "background": "#131313",
+                        "surface-container-high": "#2a2a2a",
+                        "primary-fixed": "#dae1ff",
+                        "primary-container": "#0066ff",
+                        "surface-variant": "#353535",
+                        "outline": "#8c90a1",
+                        "surface-container-highest": "#353535",
+                        "surface": "#131313",
+                        "on-surface": "#e5e2e1",
+                        "tertiary-fixed-dim": "#ffb59d",
+                        "secondary": "#4edea3",
+                        "on-surface-variant": "#c2c6d8",
+                        "on-background": "#e5e2e1",
+                        "error-container": "#93000a",
+                        "primary": "#b3c5ff",
+                        "secondary-fixed-dim": "#4edea3",
+                        "on-primary-fixed": "#001849",
+                        "on-primary-container": "#f8f7ff",
+                        "on-error-container": "#ffdad6",
+                        "error": "#ffb4ab"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "unit": "4px",
+                        "gutter": "8px",
+                        "input-height": "28px",
+                        "sidebar-width": "240px",
+                        "panel-padding": "12px",
+                        "toolbar-width": "48px"
+                    },
+                    "fontFamily": {
+                        "headline-sm": ["Inter"],
+                        "ui-action": ["Inter"],
+                        "label-mono": ["JetBrains Mono"],
+                        "body-sm": ["Inter"],
+                        "body-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "ui-action": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+                        "label-mono": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+                        "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+                        "body-md": ["13px", { "lineHeight": "20px", "fontWeight": "400" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        /* Custom Scrollbar for dark theme */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #353535; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #424656; }
+        
+        /* Grid background for canvas */
+        .canvas-bg {
+            background-image: 
+                linear-gradient(to right, #2a2a2a 1px, transparent 1px),
+                linear-gradient(to bottom, #2a2a2a 1px, transparent 1px);
+            background-size: 20px 20px;
+            background-position: center center;
+        }
+        
+        .ruler-x { background-image: repeating-linear-gradient(to right, #8c90a1 0, #8c90a1 1px, transparent 1px, transparent 10px, #424656 10px, #424656 11px, transparent 11px, transparent 50px); }
+        .ruler-y { background-image: repeating-linear-gradient(to bottom, #8c90a1 0, #8c90a1 1px, transparent 1px, transparent 10px, #424656 10px, #424656 11px, transparent 11px, transparent 50px); }
+    </style>
+</head>
+<body class="bg-background text-on-background font-body-md h-screen w-screen overflow-hidden flex flex-col selection:bg-primary selection:text-on-primary">
+<!-- TopNavBar -->
+<header class="bg-surface-container dark:bg-surface-container border-b border-outline-variant dark:border-outline-variant flex justify-between items-center h-toolbar-width px-panel-padding w-full z-50 shrink-0">
+<div class="flex items-center gap-6 h-full">
+<div class="font-headline-sm text-headline-sm font-bold text-on-surface dark:text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">architecture</span>
+                Sign Generation
+            </div>
+<nav class="flex h-full items-center relative group">
+<!-- File Menu Dropdown Trigger (Active State simulated via group-hover for demo) -->
+<button class="h-full px-3 flex items-center text-primary dark:text-primary border-b-2 border-primary font-label-mono text-label-mono hover:bg-surface-bright dark:hover:bg-surface-bright transition-colors">
+                    File
+                </button>
+<!-- File Dropdown Menu -->
+<div class="absolute top-toolbar-width left-0 w-48 bg-surface-container-high border border-outline-variant rounded shadow-[0_4px_12px_rgba(0,0,0,0.5)] py-1 hidden group-hover:block z-50">
+<button class="w-full text-left px-4 py-2 text-on-surface hover:bg-primary hover:text-on-primary font-ui-action text-ui-action flex justify-between items-center group/item">
+<span>New</span>
+<span class="font-label-mono text-label-mono text-outline group-hover/item:text-on-primary opacity-70">Ctrl+N</span>
+</button>
+<button class="w-full text-left px-4 py-2 text-on-surface hover:bg-primary hover:text-on-primary font-ui-action text-ui-action flex justify-between items-center group/item">
+<span>Open...</span>
+<span class="font-label-mono text-label-mono text-outline group-hover/item:text-on-primary opacity-70">Ctrl+O</span>
+</button>
+<div class="h-px bg-outline-variant my-1 mx-2"></div>
+<button class="w-full text-left px-4 py-2 text-on-surface hover:bg-primary hover:text-on-primary font-ui-action text-ui-action flex justify-between items-center group/item">
+<span>Save</span>
+<span class="font-label-mono text-label-mono text-outline group-hover/item:text-on-primary opacity-70">Ctrl+S</span>
+</button>
+<button class="w-full text-left px-4 py-2 text-on-surface hover:bg-primary hover:text-on-primary font-ui-action text-ui-action flex justify-between items-center group/item">
+<span>Save As...</span>
+<span class="font-label-mono text-label-mono text-outline group-hover/item:text-on-primary opacity-70">Ctrl+Shift+S</span>
+</button>
+<div class="h-px bg-outline-variant my-1 mx-2"></div>
+<button class="w-full text-left px-4 py-2 text-primary font-ui-action text-ui-action font-semibold flex justify-between items-center hover:bg-primary hover:text-on-primary group/item">
+<span>Export...</span>
+<span class="font-label-mono text-label-mono text-outline group-hover/item:text-on-primary opacity-70">Ctrl+E</span>
+</button>
+</div>
+<button class="h-full px-3 flex items-center text-on-surface-variant dark:text-on-surface-variant font-label-mono text-label-mono hover:bg-surface-bright dark:hover:bg-surface-bright transition-colors">Edit</button>
+<button class="h-full px-3 flex items-center text-on-surface-variant dark:text-on-surface-variant font-label-mono text-label-mono hover:bg-surface-bright dark:hover:bg-surface-bright transition-colors">View</button>
+<button class="h-full px-3 flex items-center text-on-surface-variant dark:text-on-surface-variant font-label-mono text-label-mono hover:bg-surface-bright dark:hover:bg-surface-bright transition-colors">Export</button>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<div class="flex items-center text-on-surface-variant dark:text-on-surface-variant">
+<button class="w-input-height h-input-height flex items-center justify-center rounded hover:bg-surface-bright dark:hover:bg-surface-bright transition-colors">
+<span class="material-symbols-outlined text-[18px]">settings</span>
+</button>
+<button class="w-input-height h-input-height flex items-center justify-center rounded hover:bg-surface-bright dark:hover:bg-surface-bright transition-colors">
+<span class="material-symbols-outlined text-[18px]">help</span>
+</button>
+</div>
+<div class="h-4 w-px bg-outline-variant"></div>
+<div class="flex items-center gap-2 font-ui-action text-ui-action">
+<button class="px-3 h-input-height text-on-surface-variant hover:text-on-surface hover:bg-surface-bright rounded transition-colors">Sign In</button>
+<button class="px-3 h-input-height bg-primary text-on-primary rounded hover:bg-primary-fixed transition-colors font-medium">Save Project</button>
+</div>
+</div>
+</header>
+<!-- Main Workspace Area -->
+<div class="flex-1 flex overflow-hidden relative">
+<!-- SideNavBar -->
+<nav class="bg-surface-container-low dark:bg-surface-container-low border-r border-outline-variant dark:border-outline-variant flex flex-col items-center py-gutter z-40 w-toolbar-width shrink-0">
+<div class="mb-4">
+<div class="w-8 h-8 bg-surface-bright rounded flex items-center justify-center border border-outline-variant text-on-surface" title="Project Icon">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">signpost</span>
+</div>
+</div>
+<div class="flex flex-col gap-1 w-full px-1 flex-1">
+<button class="w-full h-10 flex items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high rounded transition-colors" title="Selection">
+<span class="material-symbols-outlined text-[20px]">near_me</span>
+</button>
+<button class="w-full h-10 flex items-center justify-center bg-secondary-container dark:bg-secondary-container text-on-secondary-container dark:text-on-secondary-container rounded-sm transition-colors" title="Text">
+<span class="material-symbols-outlined text-[20px]">title</span>
+</button>
+<button class="w-full h-10 flex items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high rounded transition-colors" title="Shapes">
+<span class="material-symbols-outlined text-[20px]">category</span>
+</button>
+<button class="w-full h-10 flex items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high rounded transition-colors" title="Patterns">
+<span class="material-symbols-outlined text-[20px]">texture</span>
+</button>
+<button class="w-full h-10 flex items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high rounded transition-colors" title="Layers">
+<span class="material-symbols-outlined text-[20px]">layers</span>
+</button>
+</div>
+<div class="flex flex-col gap-1 w-full px-1 mt-auto pb-4">
+<div class="w-full h-px bg-outline-variant my-2"></div>
+<button class="w-full h-10 flex items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high rounded transition-colors" title="Assets">
+<span class="material-symbols-outlined text-[20px]">folder_open</span>
+</button>
+<button class="w-full h-10 flex items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high rounded transition-colors" title="History">
+<span class="material-symbols-outlined text-[20px]">history</span>
+</button>
+</div>
+</nav>
+<!-- Canvas Area -->
+<main class="flex-1 bg-surface-dim relative overflow-hidden flex flex-col">
+<!-- Rulers -->
+<div class="h-5 w-full bg-surface-container border-b border-outline-variant flex items-end pl-5 relative z-10 shrink-0">
+<div class="w-full h-2 ruler-x opacity-50"></div>
+<!-- X-Axis Markers -->
+<div class="absolute bottom-1 left-5 right-0 flex font-label-mono text-[9px] text-outline opacity-70">
+<span class="w-[50px] inline-block">0</span>
+<span class="w-[50px] inline-block">50</span>
+<span class="w-[50px] inline-block">100</span>
+<span class="w-[50px] inline-block">150</span>
+<span class="w-[50px] inline-block">200</span>
+<span class="w-[50px] inline-block">250</span>
+</div>
+</div>
+<div class="absolute left-0 top-5 bottom-0 w-5 bg-surface-container border-r border-outline-variant flex justify-end pt-5 z-10 shrink-0">
+<div class="h-full w-2 ruler-y opacity-50"></div>
+<!-- Y-Axis Markers -->
+<div class="absolute top-5 right-1 bottom-0 flex flex-col font-label-mono text-[9px] text-outline opacity-70 items-end">
+<span class="h-[50px] block">0</span>
+<span class="h-[50px] block">50</span>
+<span class="h-[50px] block">100</span>
+<span class="h-[50px] block">150</span>
+<span class="h-[50px] block">200</span>
+</div>
+</div>
+<!-- Ruler Corner -->
+<div class="absolute left-0 top-0 w-5 h-5 bg-surface-container border-r border-b border-outline-variant z-20 flex items-center justify-center">
+<span class="block w-1 h-1 rounded-full bg-outline-variant"></span>
+</div>
+<!-- Scrollable Canvas Viewport -->
+<div class="flex-1 overflow-auto canvas-bg relative p-12 flex items-center justify-center ml-5 mt-5">
+<!-- The Sign Object (Modern Theme) -->
+<div class="relative bg-[#f8f9fa] w-[600px] h-[400px] shadow-[0_20px_50px_rgba(0,0,0,0.4)] rounded-lg overflow-hidden border border-outline-variant group">
+<!-- Modern Header Band -->
+<div class="h-32 bg-[#0a2540] flex items-center px-10 relative">
+<div class="w-full">
+<!-- Selected Text Element (Active State) -->
+<div class="relative inline-block border border-primary p-2 -ml-2 -mt-2 group/text cursor-move">
+<h1 class="font-headline-sm text-[42px] leading-tight font-bold text-white tracking-tight" style="font-family: 'Inter', sans-serif;">
+                                    TECH HUB
+                                </h1>
+<!-- Selection Handles -->
+<div class="absolute -top-1 -left-1 w-[6px] h-[6px] bg-primary border border-white"></div>
+<div class="absolute -top-1 -right-1 w-[6px] h-[6px] bg-primary border border-white"></div>
+<div class="absolute -bottom-1 -left-1 w-[6px] h-[6px] bg-primary border border-white"></div>
+<div class="absolute -bottom-1 -right-1 w-[6px] h-[6px] bg-primary border border-white"></div>
+<!-- Rotate Handle -->
+<div class="absolute -top-6 left-1/2 -translate-x-1/2 w-px h-4 bg-primary"></div>
+<div class="absolute -top-7 left-1/2 -translate-x-1/2 w-[6px] h-[6px] rounded-full bg-primary border border-white cursor-pointer"></div>
+<!-- Tooltip (visible on hover) -->
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-inverse-surface text-inverse-on-surface font-label-mono text-[10px] px-2 py-1 rounded whitespace-nowrap opacity-0 group-hover/text:opacity-100 transition-opacity pointer-events-none">
+                                    Text Box [T]
+                                </div>
+</div>
+</div>
+<div class="absolute right-0 top-0 h-full w-32 bg-gradient-to-l from-primary/20 to-transparent pointer-events-none"></div>
+</div>
+<!-- Modern Content Area -->
+<div class="p-10 flex gap-8 h-[272px]">
+<div class="flex-1 flex flex-col justify-center">
+<h2 class="font-headline-sm text-[24px] text-[#202124] font-semibold mb-4 border border-transparent hover:border-outline-variant border-dashed p-2 -ml-2 cursor-pointer transition-colors">Innovation Center</h2>
+<p class="font-body-md text-[16px] text-[#5f6368] leading-relaxed border border-transparent hover:border-outline-variant border-dashed p-2 -ml-2 cursor-pointer transition-colors">
+                                Authorized personnel only beyond this point. Please ensure badges are visible at all times.
+                            </p>
+</div>
+<div class="w-48 border-l border-outline-variant/20 pl-8 flex flex-col justify-center gap-4">
+<!-- Simulated Vector Icon -->
+<div class="w-16 h-16 rounded-full bg-[#0a2540]/10 flex items-center justify-center border border-transparent hover:border-primary border-dashed cursor-pointer transition-colors">
+<span class="material-symbols-outlined text-[32px] text-[#0a2540]">fingerprint</span>
+</div>
+<div class="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center border border-transparent hover:border-primary border-dashed cursor-pointer transition-colors">
+<span class="material-symbols-outlined text-[32px] text-primary">badge</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- Right Property Inspector (Static context) -->
+<aside class="w-sidebar-width bg-surface-container border-l border-outline-variant flex flex-col shrink-0 z-30 h-full overflow-y-auto">
+<div class="p-3 border-b border-outline-variant font-ui-action text-ui-action font-semibold text-on-surface sticky top-0 bg-surface-container">
+                Properties: Text
+            </div>
+<div class="p-panel-padding flex flex-col gap-4">
+<!-- Content Input -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-mono text-label-mono text-on-surface-variant">Content</label>
+<textarea class="w-full bg-surface-dim border border-outline-variant rounded p-2 text-on-surface font-body-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none resize-none h-20">TECH HUB</textarea>
+</div>
+<!-- Typography -->
+<div class="border border-outline-variant rounded bg-surface overflow-hidden">
+<div class="p-2 border-b border-outline-variant bg-surface-container-high flex justify-between items-center cursor-pointer">
+<span class="font-label-mono text-label-mono text-on-surface">Typography</span>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">expand_more</span>
+</div>
+<div class="p-3 flex flex-col gap-3">
+<select class="w-full h-input-height bg-surface-dim border border-outline-variant rounded px-2 text-on-surface font-ui-action text-ui-action focus:border-primary outline-none">
+<option>Inter</option>
+<option>Roboto</option>
+<option>JetBrains Mono</option>
+</select>
+<div class="flex gap-2">
+<select class="flex-1 h-input-height bg-surface-dim border border-outline-variant rounded px-2 text-on-surface font-ui-action text-ui-action focus:border-primary outline-none">
+<option>Bold</option>
+<option>Regular</option>
+</select>
+<div class="relative w-20">
+<input class="w-full h-input-height bg-surface-dim border border-outline-variant rounded pl-2 pr-6 text-on-surface font-ui-action text-ui-action focus:border-primary outline-none" type="text" value="42"/>
+<span class="absolute right-2 top-1/2 -translate-y-1/2 font-label-mono text-[10px] text-outline pointer-events-none">px</span>
+</div>
+</div>
+<!-- Alignment Segmented Control -->
+<div class="flex border border-outline-variant rounded overflow-hidden">
+<button class="flex-1 h-input-height flex items-center justify-center bg-surface-bright text-on-surface border-r border-outline-variant hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-[16px]">format_align_left</span>
+</button>
+<button class="flex-1 h-input-height flex items-center justify-center bg-surface text-on-surface-variant border-r border-outline-variant hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-[16px]">format_align_center</span>
+</button>
+<button class="flex-1 h-input-height flex items-center justify-center bg-surface text-on-surface-variant hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-[16px]">format_align_right</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</aside>
+</div>
+<!-- Footer -->
+<footer class="bg-surface-container-lowest dark:bg-surface-container-lowest border-t border-outline-variant dark:border-outline-variant flex justify-between items-center px-panel-padding h-input-height fixed bottom-0 left-0 w-full z-50">
+<div class="font-label-mono text-label-mono text-outline dark:text-outline">
+            Sign Gen v1.0 • 1920x1080 • Zoom 100%
+        </div>
+<div class="flex gap-4">
+<a class="font-label-mono text-label-mono text-outline dark:text-outline hover:text-primary dark:hover:text-primary transition-colors cursor-default" href="#">Documentation</a>
+<a class="font-label-mono text-label-mono text-outline dark:text-outline hover:text-primary dark:hover:text-primary transition-colors cursor-default" href="#">Shortcuts</a>
+<a class="font-label-mono text-label-mono text-outline dark:text-outline hover:text-primary dark:hover:text-primary transition-colors cursor-default" href="#">Feedback</a>
+</div>
+</footer>
+<!-- MODAL OVERLAY: Export Settings -->
+<div class="fixed inset-0 bg-background/80 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+<!-- Modal Container -->
+<div class="bg-surface-container-high border border-outline-variant rounded-lg shadow-[0_8px_32px_rgba(0,0,0,0.6)] w-full max-w-3xl flex flex-col overflow-hidden">
+<!-- Modal Header -->
+<div class="flex justify-between items-center px-6 py-4 border-b border-outline-variant bg-surface-container">
+<h2 class="font-headline-sm text-headline-sm text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined">ios_share</span>
+                    Export Settings
+                </h2>
+<button class="text-on-surface-variant hover:text-on-surface transition-colors p-1 rounded hover:bg-surface-bright">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<!-- Modal Body (Bento-ish layout for options vs preview) -->
+<div class="flex flex-col md:flex-row h-[460px] overflow-hidden bg-surface">
+<!-- Left: Settings Panel -->
+<div class="w-full md:w-[320px] border-r border-outline-variant flex flex-col bg-surface-container-low overflow-y-auto">
+<!-- Format Selection -->
+<div class="p-4 border-b border-outline-variant">
+<label class="block font-label-mono text-label-mono text-on-surface-variant mb-2">Export Format</label>
+<div class="grid grid-cols-3 gap-2">
+<button class="h-9 rounded border border-primary bg-primary/10 text-primary font-ui-action text-ui-action font-semibold flex items-center justify-center">PNG</button>
+<button class="h-9 rounded border border-outline-variant bg-surface hover:bg-surface-bright text-on-surface font-ui-action text-ui-action transition-colors">SVG</button>
+<button class="h-9 rounded border border-outline-variant bg-surface hover:bg-surface-bright text-on-surface font-ui-action text-ui-action transition-colors">PDF</button>
+</div>
+</div>
+<!-- PNG Specific Settings -->
+<div class="p-4 flex flex-col gap-4 flex-1">
+<div class="flex flex-col gap-1.5">
+<label class="font-label-mono text-label-mono text-on-surface-variant">Resolution Scale</label>
+<select class="w-full h-8 bg-surface-dim border border-outline-variant rounded px-2 text-on-surface font-ui-action text-ui-action focus:border-primary outline-none">
+<option>1x (600x400)</option>
+<option selected="">2x (1200x800) - Recommended</option>
+<option>3x (1800x1200)</option>
+<option>4x (2400x1600)</option>
+</select>
+</div>
+<div class="flex items-center gap-3 mt-2">
+<input class="w-4 h-4 rounded-sm border-outline-variant bg-surface-dim text-primary focus:ring-primary focus:ring-offset-surface-container-low" id="transparency" type="checkbox"/>
+<label class="font-ui-action text-ui-action text-on-surface select-none cursor-pointer" for="transparency">Transparent Background</label>
+</div>
+<div class="flex items-center gap-3">
+<input checked="" class="w-4 h-4 rounded-sm border-outline-variant bg-surface-dim text-primary focus:ring-primary focus:ring-offset-surface-container-low" id="embed_profile" type="checkbox"/>
+<label class="font-ui-action text-ui-action text-on-surface select-none cursor-pointer" for="embed_profile">Embed Color Profile (sRGB)</label>
+</div>
+<!-- Info box -->
+<div class="mt-auto bg-surface border border-outline-variant rounded p-3 text-on-surface-variant font-body-sm flex gap-2">
+<span class="material-symbols-outlined text-[16px] text-primary shrink-0">info</span>
+<p>Estimated file size: ~450KB. Perfect for web use and standard digital displays.</p>
+</div>
+</div>
+</div>
+<!-- Right: Live Preview -->
+<div class="flex-1 flex flex-col bg-surface-dim relative">
+<div class="absolute top-4 left-4 z-10 bg-surface-container-high/90 backdrop-blur border border-outline-variant rounded px-2 py-1 font-label-mono text-label-mono text-on-surface">
+                        Preview: sign-project-final.png
+                    </div>
+<!-- Preview Canvas (Checkerboard for transparency demo) -->
+<div class="flex-1 p-8 flex items-center justify-center overflow-auto" style="background-image: linear-gradient(45deg, #1b1b1c 25%, transparent 25%), linear-gradient(-45deg, #1b1b1c 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #1b1b1c 75%), linear-gradient(-45deg, transparent 75%, #1b1b1c 75%); background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0px;">
+<!-- Scaled down version of the canvas sign for preview -->
+<div class="relative bg-[#f8f9fa] w-[450px] h-[300px] shadow-lg rounded-lg overflow-hidden shrink-0 border border-outline-variant/30">
+<!-- Header -->
+<div class="h-24 bg-[#0a2540] flex items-center px-8 relative">
+<h1 class="font-headline-sm text-[32px] leading-tight font-bold text-white tracking-tight" style="font-family: 'Inter', sans-serif;">
+                                    TECH HUB
+                                </h1>
+<div class="absolute right-0 top-0 h-full w-24 bg-gradient-to-l from-primary/20 to-transparent"></div>
+</div>
+<!-- Content -->
+<div class="p-8 flex gap-6 h-[204px]">
+<div class="flex-1 flex flex-col justify-center">
+<h2 class="font-headline-sm text-[18px] text-[#202124] font-semibold mb-3">Innovation Center</h2>
+<p class="font-body-sm text-[13px] text-[#5f6368] leading-relaxed">
+                                        Authorized personnel only beyond this point. Please ensure badges are visible at all times.
+                                    </p>
+</div>
+<div class="w-32 border-l border-outline-variant/20 pl-6 flex flex-col justify-center gap-3">
+<div class="w-12 h-12 rounded-full bg-[#0a2540]/10 flex items-center justify-center">
+<span class="material-symbols-outlined text-[24px] text-[#0a2540]">fingerprint</span>
+</div>
+<div class="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
+<span class="material-symbols-outlined text-[24px] text-primary">badge</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Modal Footer -->
+<div class="px-6 py-4 border-t border-outline-variant bg-surface-container flex justify-between items-center">
+<div class="font-label-mono text-label-mono text-on-surface-variant flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+                    Ready to export
+                </div>
+<div class="flex gap-3">
+<button class="px-4 h-8 rounded text-on-surface hover:bg-surface-bright transition-colors font-ui-action text-ui-action">Cancel</button>
+<button class="px-6 h-8 rounded bg-primary text-on-primary hover:bg-primary-fixed transition-colors font-ui-action text-ui-action font-semibold flex items-center gap-2">
+                        Export File
+                        <span class="material-symbols-outlined text-[16px]">download</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Background Task Toast Notification -->
+<div class="fixed bottom-12 right-6 z-[110] flex flex-col gap-2">
+<div class="bg-surface-container-highest border border-outline-variant rounded shadow-lg p-3 w-72 flex items-center gap-3 animate-[slideIn_0.3s_ease-out]">
+<div class="relative w-5 h-5 flex items-center justify-center shrink-0">
+<!-- Simple CSS Spinner -->
+<div class="absolute inset-0 border-2 border-outline-variant border-t-primary rounded-full animate-spin"></div>
+<span class="material-symbols-outlined text-[10px] text-primary">code</span>
+</div>
+<div class="flex-1">
+<p class="font-ui-action text-ui-action text-on-surface">Exporting SVG...</p>
+<div class="w-full bg-surface-dim h-1 rounded mt-1 overflow-hidden">
+<div class="bg-primary h-full w-[65%] rounded"></div>
+</div>
+</div>
+</div>
+</div>
+</body></html>

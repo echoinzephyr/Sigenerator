@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Sign Generation - Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-surface": "#e5e2e1",
+                        "on-tertiary-fixed": "#390c00",
+                        "surface-container-high": "#2a2a2a",
+                        "surface": "#131313",
+                        "on-primary": "#002b75",
+                        "primary-fixed-dim": "#b3c5ff",
+                        "inverse-surface": "#e5e2e1",
+                        "tertiary-fixed-dim": "#ffb59d",
+                        "outline-variant": "#424656",
+                        "surface-container-lowest": "#0e0e0e",
+                        "on-secondary-container": "#00311f",
+                        "on-secondary-fixed": "#002113",
+                        "secondary-fixed": "#6ffbbe",
+                        "surface-container": "#202020",
+                        "primary": "#b3c5ff",
+                        "secondary": "#4edea3",
+                        "on-tertiary-fixed-variant": "#832600",
+                        "on-secondary-fixed-variant": "#005236",
+                        "background": "#131313",
+                        "outline": "#8c90a1",
+                        "on-primary-fixed-variant": "#003fa4",
+                        "tertiary-container": "#cc4204",
+                        "surface-dim": "#131313",
+                        "on-primary-fixed": "#001849",
+                        "tertiary": "#ffb59d",
+                        "surface-tint": "#b3c5ff",
+                        "on-primary-container": "#f8f7ff",
+                        "on-tertiary": "#5d1900",
+                        "tertiary-fixed": "#ffdbd0",
+                        "inverse-primary": "#0054d6",
+                        "surface-container-highest": "#353535",
+                        "primary-container": "#0066ff",
+                        "on-tertiary-container": "#fff6f4",
+                        "on-error": "#690005",
+                        "surface-variant": "#353535",
+                        "on-surface-variant": "#c2c6d8",
+                        "on-error-container": "#ffdad6",
+                        "error-container": "#93000a",
+                        "surface-bright": "#393939",
+                        "surface-container-low": "#1b1b1c",
+                        "error": "#ffb4ab",
+                        "secondary-fixed-dim": "#4edea3",
+                        "primary-fixed": "#dae1ff",
+                        "on-secondary": "#003824",
+                        "on-background": "#e5e2e1",
+                        "secondary-container": "#00a572",
+                        "inverse-on-surface": "#303030"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "toolbar-width": "48px",
+                        "unit": "4px",
+                        "panel-padding": "12px",
+                        "input-height": "28px",
+                        "sidebar-width": "240px",
+                        "gutter": "8px"
+                    },
+                    "fontFamily": {
+                        "body-sm": ["Inter"],
+                        "body-md": ["Inter"],
+                        "ui-action": ["Inter"],
+                        "label-mono": ["JetBrains Mono"],
+                        "headline-sm": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+                        "body-md": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "ui-action": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+                        "label-mono": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+                        "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body { background-color: theme('colors.background'); color: theme('colors.on-background'); }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; font-size: 20px; }
+        .filled-icon { font-variation-settings: 'FILL' 1; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: theme('colors.surface-container-highest'); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: theme('colors.outline'); }
+    </style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden antialiased">
+<!-- TopNavBar -->
+<header class="bg-surface-container border-b border-outline-variant flex justify-between items-center h-toolbar-width px-panel-padding w-full z-50 shrink-0">
+<div class="flex items-center gap-4">
+<span class="font-headline-sm text-headline-sm font-bold text-on-surface tracking-tight">Sign Generation</span>
+</div>
+<div class="flex items-center bg-surface-container-highest rounded-full h-input-height px-3 w-64 border border-outline-variant focus-within:border-primary transition-colors">
+<span class="material-symbols-outlined text-on-surface-variant text-[16px] mr-2">search</span>
+<input class="bg-transparent border-none outline-none text-body-sm font-body-sm text-on-surface w-full placeholder:text-on-surface-variant focus:ring-0 p-0 h-full" placeholder="Search projects..." type="text"/>
+</div>
+<div class="flex items-center gap-3">
+<button class="h-input-height px-3 rounded text-on-surface-variant hover:bg-surface-bright transition-colors flex items-center justify-center">
+<span class="material-symbols-outlined">settings</span>
+</button>
+<button class="h-input-height px-3 rounded text-on-surface-variant hover:bg-surface-bright transition-colors flex items-center justify-center">
+<span class="material-symbols-outlined">help</span>
+</button>
+<div class="w-px h-4 bg-outline-variant mx-1"></div>
+<button class="h-input-height px-4 rounded font-ui-action text-ui-action text-primary hover:bg-surface-bright transition-colors flex items-center">
+                Sign In
+            </button>
+<button class="h-input-height px-4 rounded font-ui-action text-ui-action bg-primary text-on-primary hover:opacity-90 transition-opacity flex items-center shadow-sm">
+                Save Project
+            </button>
+</div>
+</header>
+<div class="flex flex-1 overflow-hidden">
+<!-- Sidebar Navigation (Hub State) -->
+<aside class="w-sidebar-width bg-surface-container-low border-r border-outline-variant flex flex-col z-40 shrink-0">
+<div class="p-panel-padding pb-2 border-b border-outline-variant border-opacity-50">
+<div class="flex items-center gap-3 mb-4">
+<div class="w-10 h-10 rounded-lg bg-surface-container-highest border border-outline-variant flex items-center justify-center overflow-hidden shrink-0">
+<img class="w-full h-full object-cover" data-alt="A minimalist, geometric logo icon designed for a professional desktop application. The logo features abstract, technical shapes overlapping in a dark environment with subtle neon blue accents, conveying precision and modern software engineering." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCs4j2wY90jQ335QjR85u6iolrabYBlsyNLw1uAXvczPIbnBEgNHUfKVUHOaD0uxPdtPnBv1fzXt6hGt_0-jOfxhd2eX1TYFX3g_wD33UbWP2u2YaC65fSKzNDL9sHCv4z32fDtPoCazkQfaQEa1yjLMA3apdj0UPBYhVrnhDAs_ZonSTJys1FRaD0Q4XQG-u73X19XOobFztQnX8xBk1yN4BS-nU34X6AjcLBLZu3DoDI79L3k88Lx"/>
+</div>
+<div>
+<h2 class="font-ui-action text-ui-action text-on-surface m-0 leading-tight">Workspace</h2>
+<span class="font-label-mono text-label-mono text-on-surface-variant text-[10px]">Local Storage</span>
+</div>
+</div>
+</div>
+<nav class="flex-1 overflow-y-auto py-2">
+<ul class="flex flex-col gap-1 px-2">
+<li>
+<a class="flex items-center gap-3 px-3 py-2 bg-secondary-container text-on-secondary-container rounded-sm transition-colors group" href="#">
+<span class="material-symbols-outlined filled-icon">home</span>
+<span class="font-ui-action text-ui-action">Home</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high rounded-sm transition-colors group" href="#">
+<span class="material-symbols-outlined">grid_view</span>
+<span class="font-ui-action text-ui-action group-hover:text-on-surface">Recent Projects</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high rounded-sm transition-colors group" href="#">
+<span class="material-symbols-outlined">dashboard_customize</span>
+<span class="font-ui-action text-ui-action group-hover:text-on-surface">Templates</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high rounded-sm transition-colors group" href="#">
+<span class="material-symbols-outlined">school</span>
+<span class="font-ui-action text-ui-action group-hover:text-on-surface">Tutorials</span>
+</a>
+</li>
+</ul>
+<div class="mt-6 px-4 mb-2">
+<span class="font-label-mono text-label-mono text-on-surface-variant uppercase tracking-wider text-[10px]">Active Windows</span>
+</div>
+<ul class="flex flex-col gap-1 px-2">
+<li>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high rounded-sm transition-colors group" href="#">
+<span class="material-symbols-outlined text-[16px]">terminal</span>
+<span class="font-body-sm text-body-sm truncate group-hover:text-on-surface">Server Console</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high rounded-sm transition-colors group" href="#">
+<span class="material-symbols-outlined text-[16px]">draft</span>
+<span class="font-body-sm text-body-sm truncate group-hover:text-on-surface">Welcome_Sign_v2.sign</span>
+</a>
+</li>
+</ul>
+</nav>
+<div class="p-panel-padding border-t border-outline-variant">
+<button class="w-full h-input-height flex items-center justify-center gap-2 rounded bg-surface-container-highest border border-outline-variant hover:border-primary text-on-surface transition-colors font-ui-action text-ui-action">
+<span class="material-symbols-outlined text-[16px]">folder_open</span>
+                    Open File...
+                </button>
+</div>
+</aside>
+<!-- Main Content Area (Canvas / Dashboard) -->
+<main class="flex-1 bg-surface flex flex-col overflow-y-auto relative z-0">
+<!-- Animated Shader Background (Subtle) -->
+<div class="absolute inset-0 z-[-1] opacity-20 pointer-events-none mix-blend-screen">
+
+</div>
+<div class="max-w-6xl w-full mx-auto p-8 flex flex-col gap-8">
+<!-- Hero Actions -->
+<section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+<div class="col-span-1 md:col-span-2 bg-gradient-to-br from-surface-container to-surface-container-low border border-outline-variant rounded-lg p-6 flex flex-col justify-center relative overflow-hidden group hover:border-primary transition-colors cursor-pointer shadow-[0_4px_24px_rgba(0,0,0,0.4)]">
+<div class="absolute inset-0 bg-[url('placeholder')] bg-cover bg-center opacity-10 group-hover:opacity-20 transition-opacity" data-alt="A highly abstract, dark blueprint graphic depicting intricate isometric grid lines, vector nodes, and geometric wireframes forming a complex sign structure. The style is strictly technical CAD, utilizing dark charcoal backgrounds with glowing thin cyan and steel blue lines, representing precision engineering and modern digital design software." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDyFSdWk47ZkcpN6NUdw8K0PIzGf5hkhygQtJ61c6771eazdhAkbhMiLnHh6MTbZube2--z7-cUFUETc4r4crVdFQQ6xik0OYRVFCE38gU56etKoQ8mMOTKgpgyTTYezE6tuxNJXyTH6bzn1rGxpDs14A19dafHrdpqSlB5T6-RguXPSIUuzsBY97TLQJN88Y040xa-nJ7w0B7NnhGEJrGMAbkExFE4JgIzYy3s0dyaKtZIaPa-oagp')"></div>
+<div class="relative z-10">
+<div class="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center border border-primary/30 mb-4">
+<span class="material-symbols-outlined text-primary text-3xl filled-icon">add_box</span>
+</div>
+<h2 class="font-headline-sm text-headline-sm font-bold text-on-surface mb-2">Create New Project</h2>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-md">Start a new blank sign canvas or import a vector file. Set custom dimensions and materials.</p>
+</div>
+</div>
+<div class="col-span-1 border border-outline-variant rounded-lg border-dashed bg-surface/50 hover:bg-surface-container-lowest transition-colors flex flex-col items-center justify-center p-6 text-center cursor-pointer group">
+<span class="material-symbols-outlined text-on-surface-variant text-4xl mb-3 group-hover:text-primary transition-colors">upload_file</span>
+<h3 class="font-ui-action text-ui-action text-on-surface mb-1">Import Existing</h3>
+<p class="font-label-mono text-label-mono text-on-surface-variant">.sign, .svg, .json</p>
+</div>
+</section>
+<!-- Quick Start Templates Bento -->
+<section>
+<div class="flex items-center justify-between mb-4">
+<h3 class="font-ui-action text-ui-action text-on-surface uppercase tracking-widest flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-primary">bolt</span> Quick Start Templates
+                        </h3>
+<button class="font-label-mono text-label-mono text-primary hover:underline">View All</button>
+</div>
+<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+<!-- Template 1 -->
+<div class="bg-surface-container-low border border-outline-variant rounded p-3 hover:bg-surface-container-high transition-colors cursor-pointer group">
+<div class="aspect-[4/3] bg-surface-container-lowest border border-outline-variant/50 rounded-sm mb-3 flex items-center justify-center overflow-hidden">
+<div class="w-3/4 h-1/2 border-2 border-on-surface rounded-sm relative"></div>
+</div>
+<h4 class="font-body-sm text-body-sm text-on-surface group-hover:text-primary transition-colors">Single Line</h4>
+</div>
+<!-- Template 2 -->
+<div class="bg-surface-container-low border border-outline-variant rounded p-3 hover:bg-surface-container-high transition-colors cursor-pointer group">
+<div class="aspect-[4/3] bg-surface-container-lowest border border-outline-variant/50 rounded-sm mb-3 flex items-center justify-center overflow-hidden">
+<div class="w-3/4 h-1/2 border-2 border-on-surface rounded-sm relative flex flex-col justify-center items-center gap-1"><div class="w-1/2 h-0.5 bg-on-surface"></div><div class="w-1/2 h-0.5 bg-on-surface"></div></div>
+</div>
+<h4 class="font-body-sm text-body-sm text-on-surface group-hover:text-primary transition-colors">Double Line</h4>
+</div>
+<!-- Template 3 -->
+<div class="bg-surface-container-low border border-outline-variant rounded p-3 hover:bg-surface-container-high transition-colors cursor-pointer group">
+<div class="aspect-[4/3] bg-surface-container-lowest border border-outline-variant/50 rounded-sm mb-3 flex items-center justify-center overflow-hidden">
+<div class="w-1/2 h-3/4 border-2 border-on-surface rounded-sm relative"></div>
+</div>
+<h4 class="font-body-sm text-body-sm text-on-surface group-hover:text-primary transition-colors">Vertical Banner</h4>
+</div>
+<!-- Template 4 -->
+<div class="bg-surface-container-low border border-outline-variant rounded p-3 hover:bg-surface-container-high transition-colors cursor-pointer group">
+<div class="aspect-[4/3] bg-surface-container-lowest border border-outline-variant/50 rounded-sm mb-3 flex items-center justify-center overflow-hidden relative">
+<div class="absolute top-1 right-1 flex gap-0.5"><div class="w-1 h-1 bg-primary rounded-full"></div><div class="w-1 h-1 bg-primary rounded-full"></div></div>
+<div class="w-3/4 h-1/2 border-2 border-on-surface rounded-sm relative flex justify-center items-center"><div class="w-3 h-3 border border-on-surface rotate-45"></div></div>
+</div>
+<h4 class="font-body-sm text-body-sm text-on-surface group-hover:text-primary transition-colors">Minecraft Sign</h4>
+</div>
+<!-- Template 5 -->
+<div class="bg-surface-container-low border border-outline-variant rounded p-3 hover:bg-surface-container-high transition-colors cursor-pointer group">
+<div class="aspect-[4/3] bg-surface-container-lowest border border-outline-variant/50 rounded-sm mb-3 flex items-center justify-center overflow-hidden">
+<div class="w-3/4 h-3/4 rounded-full border-2 border-on-surface relative"></div>
+</div>
+<h4 class="font-body-sm text-body-sm text-on-surface group-hover:text-primary transition-colors">Circular Badge</h4>
+</div>
+<!-- Template 6 -->
+<div class="bg-surface-container-low border border-outline-variant rounded p-3 hover:bg-surface-container-high transition-colors cursor-pointer group">
+<div class="aspect-[4/3] bg-surface-container-lowest border border-outline-variant/50 rounded-sm mb-3 flex items-center justify-center overflow-hidden">
+<div class="w-full h-full bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4IiBoZWlnaHQ9IjgiPgo8cmVjdCB3aWR0aD0iOCIgaGVpZ2h0PSI4IiBmaWxsPSIjMDgwODA4Ij48L3JlY3Q+CjxwYXRoIGQ9Ik0wIDBMOCA4Wk04IDBMMCA4WiIgc3Ryb2tlPSIjMTAxMDEwIiBzdHJva2Utd2lkdGg9IjEiPjwvcGF0aD4KPC9zdmc+')] opacity-50 border-2 border-dashed border-on-surface/50 rounded-sm m-2"></div>
+</div>
+<h4 class="font-body-sm text-body-sm text-on-surface group-hover:text-primary transition-colors">Custom Grid</h4>
+</div>
+</div>
+</section>
+<!-- Recent Projects Grid -->
+<section class="flex-1 flex flex-col">
+<div class="flex items-center justify-between mb-4">
+<h3 class="font-ui-action text-ui-action text-on-surface uppercase tracking-widest flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">history</span> Recent Projects
+                        </h3>
+<div class="flex gap-2">
+<button class="h-6 px-2 text-on-surface-variant hover:text-on-surface bg-surface-container-highest rounded flex items-center border border-outline-variant border-opacity-0 hover:border-opacity-100">
+<span class="material-symbols-outlined text-[14px]">filter_list</span>
+</button>
+<div class="flex bg-surface-container-highest rounded border border-outline-variant p-0.5">
+<button class="w-6 h-5 rounded-[2px] bg-outline-variant/30 text-on-surface flex items-center justify-center">
+<span class="material-symbols-outlined text-[14px]">grid_view</span>
+</button>
+<button class="w-6 h-5 rounded-[2px] text-on-surface-variant hover:text-on-surface flex items-center justify-center">
+<span class="material-symbols-outlined text-[14px]">view_list</span>
+</button>
+</div>
+</div>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pb-12">
+<!-- Card 1 -->
+<div class="bg-surface-container-low border border-outline-variant rounded-md overflow-hidden hover:border-outline transition-colors group flex flex-col">
+<div class="aspect-video bg-surface-container-lowest relative border-b border-outline-variant">
+<img class="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" data-alt="A stylized 3D render of a wooden signpost in a voxel, blocky art style reminiscent of popular survival sandbox games. The sign has pixelated text that is illegible, set against a dark gray background to maintain focus. The lighting is harsh and angular, highlighting the blocky geometry and low-resolution textures, fitting a dark mode UI." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDq871JT4cd1wlJpsffke-vyy1PbeBVXI-ybQMri9R4tWvGI7UkpvGgmMfL4KCRvFIPP693MC2Kf4J8OGUBlbo_I9l4jQYDm8tmR36lWY202Khq7EVmh_vVanvfISTmh0rNcv-D7ktG7U9G8s68EGBnO0P9ZRnAP-NxXL7HdGL4JKn0k8Ihnwrt7iCuh9Y432ZHlSkBkVbXDlycU-MhNj8CwEuHjIOwAE00MrG0S99uFjomtRvN9z04"/>
+<div class="absolute top-2 right-2 flex gap-1">
+<span class="bg-surface-container/80 backdrop-blur text-on-surface px-1.5 py-0.5 rounded text-[9px] font-label-mono border border-outline-variant/50">Minecraft</span>
+</div>
+</div>
+<div class="p-3 flex flex-col gap-1">
+<div class="flex justify-between items-start">
+<h4 class="font-body-md text-body-md text-on-surface font-medium truncate">Spawn Point Welcome</h4>
+<button class="text-on-surface-variant hover:text-on-surface opacity-0 group-hover:opacity-100 transition-opacity"><span class="material-symbols-outlined text-[16px]">more_vert</span></button>
+</div>
+<span class="font-label-mono text-label-mono text-on-surface-variant text-[10px]">Edited 2 hrs ago</span>
+</div>
+</div>
+<!-- Card 2 -->
+<div class="bg-surface-container-low border border-outline-variant rounded-md overflow-hidden hover:border-outline transition-colors group flex flex-col">
+<div class="aspect-video bg-surface-container-lowest relative border-b border-outline-variant p-4 flex items-center justify-center">
+<div class="w-full h-8 bg-primary/20 border border-primary/50 rounded-sm flex items-center px-3 shadow-[0_0_10px_rgba(179,197,255,0.1)]">
+<div class="h-2 w-1/2 bg-primary/80 rounded-full"></div>
+</div>
+</div>
+<div class="p-3 flex flex-col gap-1">
+<div class="flex justify-between items-start">
+<h4 class="font-body-md text-body-md text-on-surface font-medium truncate">Modern Neon Storefront</h4>
+<button class="text-on-surface-variant hover:text-on-surface opacity-0 group-hover:opacity-100 transition-opacity"><span class="material-symbols-outlined text-[16px]">more_vert</span></button>
+</div>
+<span class="font-label-mono text-label-mono text-on-surface-variant text-[10px]">Edited yesterday</span>
+</div>
+</div>
+<!-- Card 3 -->
+<div class="bg-surface-container-low border border-outline-variant rounded-md overflow-hidden hover:border-outline transition-colors group flex flex-col">
+<div class="aspect-video bg-surface-container-lowest relative border-b border-outline-variant">
+<img class="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" data-alt="A clean, minimalist vector graphic of a sleek metal wayfinding sign typically found in modern corporate offices or airports. The design is presented on a dark, almost black background with sharp, high-contrast white geometry. Subtle gradient shading implies a brushed aluminum texture, adhering strictly to a professional, dark mode technical aesthetic without distracting details." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCS7TZeyACF7CeE0_8LM2e41pe6PLY1Cv25YvlzfmQ6wh-VZHN3CrDSsNHU_yish8VM4sbTRoWvHS_4GaWSNxrm0A1vlGNYar0ADeTr_LUywFHS_3T237Ot0bt8LzTfsES01Soh04ox6xXJDhK3c4jzWFnRrPlWXzUwM4n9bi2obd1k-3w5ep-kpjTLSadRxL2YewLbED-8vKsXe60U5qwm_TY5UUb043_TyxJU59SYrL67ICQfGZDS"/>
+</div>
+<div class="p-3 flex flex-col gap-1">
+<div class="flex justify-between items-start">
+<h4 class="font-body-md text-body-md text-on-surface font-medium truncate">Office Wayfinding System</h4>
+<button class="text-on-surface-variant hover:text-on-surface opacity-0 group-hover:opacity-100 transition-opacity"><span class="material-symbols-outlined text-[16px]">more_vert</span></button>
+</div>
+<span class="font-label-mono text-label-mono text-on-surface-variant text-[10px]">Edited 3 days ago</span>
+</div>
+</div>
+</div>
+</section>
+</div>
+</main>
+</div>
+<!-- Footer -->
+<footer class="bg-surface-container-lowest text-outline border-t border-outline-variant h-input-height fixed bottom-0 left-0 w-full flex justify-between items-center px-panel-padding z-50 shrink-0">
+<span class="font-label-mono text-label-mono">Sign Gen v1.0 • Hub Mode</span>
+<div class="flex gap-4">
+<a class="font-label-mono text-label-mono hover:text-primary transition-colors cursor-default" href="#">Documentation</a>
+<a class="font-label-mono text-label-mono hover:text-primary transition-colors cursor-default" href="#">Shortcuts</a>
+<a class="font-label-mono text-label-mono hover:text-primary transition-colors cursor-default" href="#">Feedback</a>
+</div>
+</footer>
+</body></html>

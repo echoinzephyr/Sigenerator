@@ -1,97 +1,17 @@
-# Sigenerate
+# Sign Generation
 
-<div align="center">
+Sign Generation 是基于 Tauri 2 和 React 的桌面导视牌编辑器，支持 GB 5768 道路标志、上海地铁、港铁 MTR、JR 日本铁道和 Minecraft 风格模板。
 
-<img src="https://img.shields.io/github/stars/Cydiacoft/Sigenerate?style=flat&color=ff69b4" alt="stars">
-<img src="https://img.shields.io/github/forks/Cydiacoft/Sigenerate?style=flat&color=orange" alt="forks">
-<img src="https://img.shields.io/github/license/Cydiacoft/Sigenerate" alt="license">
-<img src="https://img.shields.io/badge/platform-Windows-green" alt="platform">
+## 启动 v2
 
-**轨道交通导向牌与道路标志生成工具**
+在 Windows 上安装 Node.js、Rust 1.91 或更新版本、MSVC C++ 构建工具和 WebView2，然后在项目根目录运行以下命令。
 
-</div>
-
----
-
-## 功能
-
-- 轨道交通模板编辑
-- 轨道交通导向牌拼接
-- 道路标志模板编辑
-- 支持项目保存 / 打开
-- 支持上海地铁、广州地铁、港铁风格
-- 轨交素材库接入真实 SVG 元素
-
----
-
-## 轨交导向牌
-
-- 参考 [`vi-tool`](https://github.com/mercutiojohn/vi-tool) 重构
-- 支持素材拖拽插入
-- 支持横向拼接导向牌
-- 支持长按重排
-- 支持右键复制 / 删除 / 编辑
-- 支持撤销 / 重做
-
----
-
-## 运行
-
-### 环境
-
-- Flutter SDK 3.x
-- Windows 10/11
-
-### 安装依赖
-
-```bash
-flutter pub get
+```powershell
+cd Application
+npm ci
+npm run tauri -- dev
 ```
 
-### 调试运行
+详见 [v2 使用和验证说明](Application/README.md)。
 
-```bash
-flutter run -d windows
-```
-
-### 构建 Windows
-
-```bash
-flutter build windows --release
-```
-
-构建产物目录：
-
-```text
-build/windows/x64/runner/Release/
-```
-
----
-
-## 项目结构
-
-```text
-lib/
-├── main.dart
-├── models/
-├── pages/
-├── painters/
-├── utils/
-└── widgets/
-
-assets/
-└── metro_guide/
-```
-
----
-
-## 说明
-
-- 轨交素材资源参考：[`mercutiojohn/vi-tool`](https://github.com/mercutiojohn/vi-tool)
-- 道路标志参考标准：`GB 5768.2-2022`
-
----
-
-## License
-
-MIT License
+`_legacy_flutter/` 保留旧版 Flutter 源码。`docs/` 中的 Flutter 开发说明和早期需求为历史资料。
